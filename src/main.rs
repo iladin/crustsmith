@@ -31,6 +31,8 @@ Options:
       --programs <N>      how many programs to emit (default 1)
       --outdir <DIR>      write programs to files in this directory
       --no-tables         do not generate tables / VARYING loops
+      --no-files          do not generate file I/O / SORT statements
+      --no-coverage       disable coverage-guided statement weighting
       --check             run structural validation and report it
       --prefix <PREFIX>   PROGRAM-ID prefix (default COBRAND)
   -h, --help              print this help
@@ -43,6 +45,8 @@ fn main() {
     let mut programs: u64 = 1;
     let mut outdir: Option<PathBuf> = None;
     let mut no_tables = false;
+    let mut no_files = false;
+    let mut no_coverage = false;
     let mut check = false;
     let mut prefix = "COBRAND".to_string();
 
@@ -70,6 +74,8 @@ fn main() {
                 i += 1;
             }
             "--no-tables" => no_tables = true,
+            "--no-files" => no_files = true,
+            "--no-coverage" => no_coverage = true,
             "--check" => check = true,
             "--prefix" => {
                 prefix = args.get(i + 1).expect("--prefix needs a value").clone();
@@ -85,10 +91,11 @@ fn main() {
     }
 
     let base_seed = seed.unwrap_or_else(random_base_seed);
+    let mut check_fails = 0usize;
 
     for idx in 0..programs {
         let s = base_seed + idx;
-        let mut gen = Cobsmith::new(s, statements, !no_tables);
+        let mut gen = Cobsmith::new(s, statements, !no_tables, !no_files, !no_coverage);
         let tail = gen.rand_tail();
         let pid = format!("{}-{:08}-{}", prefix, s, tail);
         let text = gen.generate(&pid, &format!("crustsmith seed={}", s));
@@ -97,6 +104,7 @@ fn main() {
                 None => println!("seed {}: OK", s),
                 Some(err) => {
                     println!("seed {}: FAIL: {}", s, err);
+                    check_fails += 1;
                     if outdir.is_none() {
                         continue;
                     }
@@ -113,5 +121,11 @@ fn main() {
         } else {
             print!("{}", text);
         }
+    }
+
+    // Non-zero exit on any structural-check failure, so CI catches regressions.
+    if check && check_fails > 0 {
+        eprintln!("{} structural check failure(s)", check_fails);
+        std::process::exit(1);
     }
 }

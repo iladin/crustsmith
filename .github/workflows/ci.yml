@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-test:
+    name: Build, unit tests, structural check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build (release)
+        run: cargo build --release --locked
+      - name: Unit tests
+        run: cargo test --lib --locked
+      - name: Structural check (1000 seeds)
+        run: |
+          for s in $(seq 1 1000); do
+            ./target/release/crustsmith --seed "$s" --statements 50 --check >/dev/null 2>&1 \
+              || { echo "structural check FAILED at seed $s"; \
+                   ./target/release/crustsmith --seed "$s" --statements 50 --check 2>&1 | grep FAIL; exit 1; }
+          done
+          echo "1000/1000 structural checks OK"
+
+  fuzz-gnucobol:
+    name: Fuzz against GnuCOBOL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install GnuCOBOL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol3 || sudo apt-get install -y gnucobol
+          cobc --version | head -1
+      - name: Build (release)
+        run: cargo build --release --locked
+      - name: Fuzz (default dialect, 200 seeds)
+        run: ./target/release/crustsmith-fuzz 200 1
+      - name: Fuzz (cobol2002 dialect, 50 seeds)
+        run: ./target/release/crustsmith-fuzz 50 1000 --std cobol2002
