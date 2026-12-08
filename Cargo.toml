@@ -1,0 +1,19 @@
+[package]
+name = "crustsmith"
+version = "0.1.0"
+edition = "2021"
+description = "Random COBOL program generator (csmith for COBOL) -- Rust rewrite of cobsmith"
+license = "MIT"
+
+[[bin]]
+name = "crustsmith-fuzz"
+path = "src/bin/fuzz.rs"
+
+[dependencies]
+# default-features off: we only need the std ChaCha RNG (StdRng), not the
+# OS-entropy `rand::rng()`, which drags in getrandom (and its dlltool
+# dependency on Windows).
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
+
+[profile.release]
+opt-level = 2

@@ -1,0 +1,117 @@
+//! crustsmith CLI -- generate random, well-formed COBOL programs.
+//!
+//! Usage:
+//!   crustsmith                            one random program on stdout
+//!   crustsmith --seed 7 --statements 60 --check
+//!   crustsmith --programs 100 --outdir out/
+
+use crustsmith::{check_program, Cobsmith};
+use std::fs;
+use std::path::PathBuf;
+
+/// Default seed: clock ^ pid, kept in the same 30-bit range as the Python
+/// original's random.randrange(1 << 30).
+fn random_base_seed() -> u64 {
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let pid = std::process::id() as u64;
+    (t ^ pid.wrapping_mul(0x9E37_79B9_7F4A_7C15)) & 0x3FFF_FFFF
+}
+
+const HELP: &str = "crustsmith: generate random, well-formed COBOL programs \
+(the csmith idea, applied to COBOL).
+
+Usage: crustsmith [OPTIONS]
+
+Options:
+      --seed <N>          base RNG seed (default: random)
+      --statements <N>    approximate statement budget per program (default 40)
+      --programs <N>      how many programs to emit (default 1)
+      --outdir <DIR>      write programs to files in this directory
+      --no-tables         do not generate tables / VARYING loops
+      --check             run structural validation and report it
+      --prefix <PREFIX>   PROGRAM-ID prefix (default COBRAND)
+  -h, --help              print this help
+";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut seed: Option<u64> = None;
+    let mut statements: i32 = 40;
+    let mut programs: u64 = 1;
+    let mut outdir: Option<PathBuf> = None;
+    let mut no_tables = false;
+    let mut check = false;
+    let mut prefix = "COBRAND".to_string();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                print!("{}", HELP);
+                return;
+            }
+            "--seed" => {
+                seed = Some(args.get(i + 1).expect("--seed needs a value").parse().expect("--seed: not a number"));
+                i += 1;
+            }
+            "--statements" => {
+                statements = args.get(i + 1).expect("--statements needs a value").parse().expect("--statements: not a number");
+                i += 1;
+            }
+            "--programs" => {
+                programs = args.get(i + 1).expect("--programs needs a value").parse().expect("--programs: not a number");
+                i += 1;
+            }
+            "--outdir" => {
+                outdir = Some(PathBuf::from(args.get(i + 1).expect("--outdir needs a value")));
+                i += 1;
+            }
+            "--no-tables" => no_tables = true,
+            "--check" => check = true,
+            "--prefix" => {
+                prefix = args.get(i + 1).expect("--prefix needs a value").clone();
+                i += 1;
+            }
+            other => {
+                eprintln!("unknown argument: {}", other);
+                eprintln!("{}", HELP);
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+
+    let base_seed = seed.unwrap_or_else(random_base_seed);
+
+    for idx in 0..programs {
+        let s = base_seed + idx;
+        let mut gen = Cobsmith::new(s, statements, !no_tables);
+        let tail = gen.rand_tail();
+        let pid = format!("{}-{:08}-{}", prefix, s, tail);
+        let text = gen.generate(&pid, &format!("crustsmith seed={}", s));
+        if check {
+            match check_program(&text) {
+                None => println!("seed {}: OK", s),
+                Some(err) => {
+                    println!("seed {}: FAIL: {}", s, err);
+                    if outdir.is_none() {
+                        continue;
+                    }
+                }
+            }
+        }
+        if let Some(dir) = &outdir {
+            fs::create_dir_all(dir).expect("cannot create outdir");
+            let path = dir.join(format!("{}.cbl", pid));
+            // CRLF line endings, like the Python original on Windows
+            let body = text.replace('\n', "\r\n");
+            fs::write(&path, body).unwrap_or_else(|e| panic!("cannot write {}: {}", path.display(), e));
+            println!("wrote {} (seed {})", path.display(), s);
+        } else {
+            print!("{}", text);
+        }
+    }
+}
