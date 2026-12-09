@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+<rect width="1280" height="320" rx="10" fill="#0a1410"/>
+<rect x="1" y="1" width="1278" height="318" rx="10" fill="none" stroke="#1d4a30" stroke-width="1.5"/>
+<text x="640.0" y="34" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="17" fill="#9fd8b4" letter-spacing="2">THE FUZZ LOOP — crustsmith-fuzz</text>
+<g>
+  <rect x="50" y="70" width="150" height="62" rx="8" fill="#0d2015" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="125.0" y="97.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#4ade80">SEED</text>
+  <text x="125.0" y="116.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">u32, reproducible</text>
+</g><g>
+  <rect x="246" y="70" width="150" height="62" rx="8" fill="#0d2015" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="321.0" y="97.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#4ade80">GENERATE</text>
+  <text x="321.0" y="116.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">crustsmith lib</text>
+</g><g>
+  <rect x="442" y="70" width="150" height="62" rx="8" fill="#0d2015" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="517.0" y="97.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#4ade80">STRUCTURAL CHECK</text>
+  <text x="517.0" y="116.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">--check, all ids</text>
+</g><g>
+  <rect x="638" y="70" width="150" height="62" rx="8" fill="#0d2015" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="713.0" y="97.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#4ade80">COMPILE</text>
+  <text x="713.0" y="116.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">cobc -std=...</text>
+</g><g>
+  <rect x="834" y="70" width="150" height="62" rx="8" fill="#0d2015" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="909.0" y="97.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#4ade80">EXECUTE</text>
+  <text x="909.0" y="116.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">timeout, exit=0</text>
+</g><g>
+  <line x1="200" y1="101.0" x2="238" y2="101.0" stroke="#3a7a55" stroke-width="2"/>
+  <path d="M 246 101.0 L 237 96.0 L 237 106.0 Z" fill="#3a7a55"/>
+</g><g>
+  <line x1="396" y1="101.0" x2="434" y2="101.0" stroke="#3a7a55" stroke-width="2"/>
+  <path d="M 442 101.0 L 433 96.0 L 433 106.0 Z" fill="#3a7a55"/>
+</g><g>
+  <line x1="592" y1="101.0" x2="630" y2="101.0" stroke="#3a7a55" stroke-width="2"/>
+  <path d="M 638 101.0 L 629 96.0 L 629 106.0 Z" fill="#3a7a55"/>
+</g><g>
+  <line x1="788" y1="101.0" x2="826" y2="101.0" stroke="#3a7a55" stroke-width="2"/>
+  <path d="M 834 101.0 L 825 96.0 L 825 106.0 Z" fill="#3a7a55"/>
+</g><g>
+  <rect x="1108" y="42" width="122" height="52" rx="8" fill="#12291a" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="1169" y="64" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="14" fill="#4ade80">PASS</text>
+  <text x="1169" y="82" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11" fill="#7fae92">next seed</text></g><g>
+  <line x1="984" y1="101.0" x2="1100" y2="68" stroke="#3a7a55" stroke-width="2"/>
+  <path d="M 1108 68 L 1099 63 L 1099 73 Z" fill="#3a7a55"/>
+</g><g>
+  <rect x="690" y="205" width="160" height="56" rx="8" fill="#2a1616" stroke="#f87171" stroke-width="1.6"/>
+  <text x="770.0" y="229.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#f87171">FAIL</text>
+  <text x="770.0" y="248.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">compile / run</text>
+</g><g>
+  <rect x="920" y="205" width="220" height="56" rx="8" fill="#2a2213" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="1030.0" y="229.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="15" fill="#fbbf24">MINIMIZE</text>
+  <text x="1030.0" y="248.0" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#7fae92">delta-debug -> .min.cbl</text>
+</g><path d="M 909.0 132 L 909.0 172 L 770 172 L 770 197" fill="none" stroke="#f87171" stroke-width="2"/>
+<path d="M 770 205 L 765 196 L 775 196 Z" fill="#f87171"/><g>
+  <line x1="850" y1="233" x2="912" y2="233" stroke="#fbbf24" stroke-width="2"/>
+  <path d="M 920 233 L 911 228 L 911 238 Z" fill="#fbbf24"/>
+</g><path d="M 1030 261 L 1030 285 L 321 285 L 321 141" fill="none" stroke="#3a7a55" stroke-width="1.8" stroke-dasharray="6 5"/>
+<path d="M 321 132 L 316 141 L 326 141 Z" fill="#3a7a55"/>
+<text x="676" y="306" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="11.5" fill="#5a8f74">reduced reproducers make better next-generation seeds</text>
+</svg>

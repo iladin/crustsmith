@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470">
+<defs><linearGradient id="bgc" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#0b1a12"/><stop offset="100%" stop-color="#080f0b"/></linearGradient></defs>
+<rect width="1280" height="470" rx="10" fill="url(#bgc)"/>
+<rect x="1" y="1" width="1278" height="468" rx="10" fill="none" stroke="#1d4a30" stroke-width="1.5"/>
+<text x="640.0" y="38" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-weight="bold" font-size="18" fill="#9fd8b4" letter-spacing="2">STATEMENT MIX — 200 programs x 40 statements</text>
+<text x="640.0" y="60" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="12" fill="#5a8f74">coverage-guided weighting keeps rare constructs (STRING, INSPECT, SORT) well-represented</text>
+<g>
+  <text x="176" y="100.05555555555556" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">MOVE</text>
+  <rect x="190" y="89.44" width="900.0" height="12.2" rx="3" fill="#4ade80" opacity="0.92"/>
+  <rect x="190" y="89.44" width="900.0" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="1100.0" y="100.05555555555556" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">4211  (21.1/prog)</text>
+</g><g>
+  <text x="176" y="119.16666666666667" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">PERFORM</text>
+  <rect x="190" y="108.55111111111111" width="631.1" height="12.2" rx="3" fill="#4ade80" opacity="0.92"/>
+  <rect x="190" y="108.55111111111111" width="631.1" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="831.1" y="119.16666666666667" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">2953  (14.8/prog)</text>
+</g><g>
+  <text x="176" y="138.27777777777777" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">DISPLAY</text>
+  <rect x="190" y="127.66222222222223" width="386.8" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="127.66222222222223" width="386.8" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="586.8" y="138.27777777777777" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1810  (9.1/prog)</text>
+</g><g>
+  <text x="176" y="157.38888888888886" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">STRING</text>
+  <rect x="190" y="146.7733333333333" width="351.4" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="146.7733333333333" width="351.4" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="551.4" y="157.38888888888886" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1644  (8.2/prog)</text>
+</g><g>
+  <text x="176" y="176.5" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">WRITE</text>
+  <rect x="190" y="165.88444444444445" width="318.9" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="165.88444444444445" width="318.9" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="518.9" y="176.5" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1492  (7.5/prog)</text>
+</g><g>
+  <text x="176" y="195.6111111111111" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">IF/ELSE</text>
+  <rect x="190" y="184.99555555555554" width="295.4" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="184.99555555555554" width="295.4" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="495.4" y="195.6111111111111" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1382  (6.9/prog)</text>
+</g><g>
+  <text x="176" y="214.7222222222222" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">OPEN/CLOSE</text>
+  <rect x="190" y="204.10666666666665" width="273.1" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="204.10666666666665" width="273.1" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="473.1" y="214.7222222222222" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1278  (6.4/prog)</text>
+</g><g>
+  <text x="176" y="233.83333333333331" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">ADD</text>
+  <rect x="190" y="223.21777777777777" width="228.7" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="223.21777777777777" width="228.7" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="428.7" y="233.83333333333331" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">1070  (5.3/prog)</text>
+</g><g>
+  <text x="176" y="252.94444444444443" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">EVALUATE</text>
+  <rect x="190" y="242.32888888888888" width="198.8" height="12.2" rx="3" fill="#38b26d" opacity="0.92"/>
+  <rect x="190" y="242.32888888888888" width="198.8" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="398.8" y="252.94444444444443" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">930  (4.7/prog)</text>
+</g><g>
+  <text x="176" y="272.05555555555554" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">UNSTRING</text>
+  <rect x="190" y="261.44" width="175.7" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="261.44" width="175.7" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="375.7" y="272.05555555555554" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">822  (4.1/prog)</text>
+</g><g>
+  <text x="176" y="291.16666666666663" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">COMPUTE</text>
+  <rect x="190" y="280.5511111111111" width="167.3" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="280.5511111111111" width="167.3" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="367.3" y="291.16666666666663" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">783  (3.9/prog)</text>
+</g><g>
+  <text x="176" y="310.27777777777777" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">READ</text>
+  <rect x="190" y="299.6622222222222" width="101.1" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="299.6622222222222" width="101.1" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="301.1" y="310.27777777777777" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">473  (2.4/prog)</text>
+</g><g>
+  <text x="176" y="329.38888888888886" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">SUBTRACT</text>
+  <rect x="190" y="318.7733333333333" width="90.6" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="318.7733333333333" width="90.6" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="290.6" y="329.38888888888886" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">424  (2.1/prog)</text>
+</g><g>
+  <text x="176" y="348.5" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">INSPECT</text>
+  <rect x="190" y="337.88444444444445" width="82.7" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="337.88444444444445" width="82.7" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="282.7" y="348.5" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">387  (1.9/prog)</text>
+</g><g>
+  <text x="176" y="367.6111111111111" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">DIVIDE</text>
+  <rect x="190" y="356.99555555555554" width="77.2" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="356.99555555555554" width="77.2" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="277.2" y="367.6111111111111" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">361  (1.8/prog)</text>
+</g><g>
+  <text x="176" y="386.72222222222223" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">MULTIPLY</text>
+  <rect x="190" y="376.1066666666667" width="74.8" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="376.1066666666667" width="74.8" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="274.8" y="386.72222222222223" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">350  (1.8/prog)</text>
+</g><g>
+  <text x="176" y="405.8333333333333" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">SORT</text>
+  <rect x="190" y="395.21777777777777" width="71.0" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="395.21777777777777" width="71.0" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="271.0" y="405.8333333333333" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">332  (1.7/prog)</text>
+</g><g>
+  <text x="176" y="424.9444444444444" text-anchor="end" font-family="Consolas,Menlo,monospace" font-size="13.5" fill="#bfe8cf">SET ... TRUE</text>
+  <rect x="190" y="414.32888888888886" width="61.3" height="12.2" rx="3" fill="#2e8f5b" opacity="0.92"/>
+  <rect x="190" y="414.32888888888886" width="61.3" height="5.5" rx="3" fill="#ffffff" opacity="0.10"/>
+  <text x="261.3" y="424.9444444444444" font-family="Consolas,Menlo,monospace" font-size="12.5" fill="#7fae92">287  (1.4/prog)</text>
+</g>
+</svg>
