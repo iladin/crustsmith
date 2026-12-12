@@ -71,9 +71,9 @@ $ crustsmith --seed 42 --statements 40
            SELECT WS-FIL-EMT45 ASSIGN TO "COBRAND-00000042-22.DAT".
        ...
        WORKING-STORAGE SECTION.
-            01 WS-NUM-ADN46 PIC S9(4) PACKED-DECIMAL VALUE -4777.
+       01 WS-NUM-ADN46 PIC S9(4) PACKED-DECIMAL VALUE -4777.
                88 WS-CND-YQU87 VALUE 0 THRU 4.
-            01 WS-GRP-PWF98.
+       01 WS-GRP-PWF98.
                05 WS-ROW-XRH48 OCCURS 4 TIMES.
                   10 WS-ARR-UUV99-ITEM PIC 9(4).
                   10 FILLER PIC X(5).
@@ -116,7 +116,7 @@ from the seed (the word bank keeps a payroll/accounts-receivable flavor: `CUSTOM
 
 ```console
 $ crustsmith --seed 42 | sha256sum
-603a95c018ecbd40...    # run twice: byte-identical output, every time
+58dd2257ea4084f2...    # run twice: byte-identical output, every time
 ```
 
 ## Guarantees

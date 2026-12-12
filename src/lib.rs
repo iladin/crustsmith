@@ -604,7 +604,7 @@ impl Cobsmith {
         self.suppress_flat.insert(num.name.clone());
         self.suppress_flat.insert(red.name.clone());
         let _ = &mut red; // red only needs its name registered
-        self.extra_decls.push(format!("            01 {}.", grp));
+        self.extra_decls.push(format!("       01 {}.", grp));
         self.extra_decls.push(format!(
             "               05 {} PIC {} VALUE {}.",
             num.name, num.pic, val
@@ -658,9 +658,9 @@ impl Cobsmith {
         let zero = ["ZERO", "ZEROS", "ZEROES"][self.rng.random_range(0..3)];
         for (gi, gname) in [a.clone(), b.clone()].into_iter().enumerate() {
             if gi == 0 {
-                self.extra_decls.push(format!("            01 {}.", gname));
+                self.extra_decls.push(format!("       01 {}.", gname));
             } else {
-                self.extra_decls.push(format!("            01 {} VALUE {}.", gname, zero));
+                self.extra_decls.push(format!("       01 {} VALUE {}.", gname, zero));
             }
             for f in &layout {
                 match *f {
@@ -711,7 +711,7 @@ impl Cobsmith {
         }
         // the overlay: one alphanumeric view of b, or a head and a tail
         let c = self.new_name("WS-OVL");
-        self.extra_decls.push(format!("            01 {} REDEFINES {}.", c, b));
+        self.extra_decls.push(format!("       01 {} REDEFINES {}.", c, b));
         let cuts: Vec<i32> = if total >= 4 && self.rng.random_bool(0.5) {
             let h = self.rng.random_range(1..total);
             vec![h, total - h]
@@ -824,7 +824,7 @@ impl Cobsmith {
             }
             let val = self.initial_value(&v);
             out.push(format!(
-                "            01 {}{} VALUE {}.",
+                "       01 {}{} VALUE {}.",
                 v.name,
                 Cobsmith::pic_clause(&v),
                 val
@@ -838,7 +838,7 @@ impl Cobsmith {
                 Some(u) => format!(" {}", u),
                 None => String::new(),
             };
-            out.push(format!("            01 {}.", a.group.name));
+            out.push(format!("       01 {}.", a.group.name));
             if let Some((row, filler)) = &a.row {
                 out.push(format!("               05 {} OCCURS {} TIMES.", row, a.count));
                 out.push(format!("                  10 {} PIC {}{}.", a.item.name, a.item.pic, tail));
@@ -849,13 +849,13 @@ impl Cobsmith {
                     a.item.name, a.item.pic, tail, a.count
                 ));
             }
-            out.push(format!("            01 {} PIC 9(3) VALUE 0.", a.sub.name));
+            out.push(format!("       01 {} PIC 9(3) VALUE 0.", a.sub.name));
         }
         out.extend(self.extra_decls.clone());
         if self.files {
             // EOF flag used by the READ ... AT END guard in file I/O statements
             out.push(format!(
-                "            01 {} PIC 9 VALUE 0.",
+                "       01 {} PIC 9 VALUE 0.",
                 self.file_eof
             ));
         }
@@ -1823,7 +1823,7 @@ impl Cobsmith {
         } else {
             out.push("       LINKAGE SECTION.".to_string());
             for v in self.linkage.clone() {
-                out.push(format!("            01 {}{}.", v.name, Cobsmith::pic_clause(&v)));
+                out.push(format!("       01 {}{}.", v.name, Cobsmith::pic_clause(&v)));
             }
             let names: Vec<String> = self.linkage.iter().map(|v| v.name.clone()).collect();
             out.push(format!("       PROCEDURE DIVISION USING {}.", names.join(" ")));
