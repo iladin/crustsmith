@@ -2,211 +2,185 @@
        PROGRAM-ID. COBRAND-00000042-22.
       *> crustsmith seed=42
        ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       OBJECT-COMPUTER. X86-64.
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-           SELECT WS-FIL-RHM92 ASSIGN TO "COBRAND-00000042-22.DAT".
-           SELECT WS-SRT-CPH76 ASSIGN TO "COBRAND-00000042-22S.SRT".
-           SELECT WS-SIN-SGB72 ASSIGN TO "COBRAND-00000042-22IN.DAT".
-           SELECT WS-SOU-WGP21 ASSIGN TO "COBRAND-00000042-22OUT.DAT".
+           SELECT WS-FIL-EMT45 ASSIGN TO "COBRAND-00000042-22.DAT".
+           SELECT WS-SRT-PHM34 ASSIGN TO "COBRAND-00000042-22S.SRT".
+           SELECT WS-SIN-XSK58 ASSIGN TO "COBRAND-00000042-22IN.DAT".
+           SELECT WS-SOU-TTZ93 ASSIGN TO "COBRAND-00000042-22OUT.DAT".
        DATA DIVISION.
        FILE SECTION.
-       FD WS-FIL-RHM92.
-       01 WS-REC-ZYE74 PIC X(21).
-       SD WS-SRT-CPH76.
-       01 WS-SRCD-FHP85 PIC X(20).
-       FD WS-SIN-SGB72.
-       01 WS-SRIN-MYQ78 PIC X(20).
-       FD WS-SOU-WGP21.
-       01 WS-SROUT-MTL12 PIC X(20).
+       FD WS-FIL-EMT45.
+       01 WS-REC-CYV5 PIC X(28).
+       SD WS-SRT-PHM34.
+       01 WS-SRCD-GKQ72 PIC X(20).
+       FD WS-SIN-XSK58.
+       01 WS-SRIN-QBE39 PIC X(20).
+       FD WS-SOU-TTZ93.
+       01 WS-SROUT-GCD84 PIC X(20).
        WORKING-STORAGE SECTION.
-            01 WS-NUM-FPW64 PIC 99999 VALUE 58678.
-            01 WS-NUM-WRD48 PIC 9(5) VALUE 30541.
-            01 WS-NUM-VNV22 PIC S9(4) VALUE -9781.
-            01 WS-NUM-WMM97 PIC 999 VALUE 602.
-            01 WS-NUM-PEN40 PIC 9(3) VALUE 440.
-            01 WS-CTR-TXS38 PIC 9(5) VALUE 0.
-            01 WS-CTR-ABY53 PIC 9(5) VALUE 0.
-            01 WS-TXT-RRV22 PIC X(8) VALUE "NAME".
-            01 WS-TXT-PKK60 PIC X(5) VALUE "NAME".
-            01 WS-TXT-CLA98 PIC X(15) VALUE "PAYMENT".
-            01 WS-TXT-QXL25 PIC X(5) VALUE "BALAN".
-            01 WS-GRP-ZPW24.
-               05 WS-ARR-YUU81-ITEM PIC S9(7) OCCURS 10 TIMES.
-            01 WS-SUB-ZKZ39 PIC 9(3) VALUE 0.
-            01 WS-EOF-MDN63 PIC 9 VALUE 0.
+       01 WS-NUM-FPW64 PIC S9(4)V999 VALUE -3741.764.
+       01 WS-NUM-MAV93 PIC 999999 VALUE 447403.
+               88 WS-CND-UFH57 VALUE 32.
+       01 WS-NUM-ADN46 PIC S9(4) PACKED-DECIMAL VALUE -4777.
+               88 WS-CND-YQU87 VALUE 0 THRU 4.
+       01 WS-NUM-CJH45 PIC S9(2) VALUE 8.
+       01 WS-NUM-XYY42 PIC 9999 PACKED-DECIMAL VALUE 1002.
+       01 WS-CTR-EPB21 PIC 9(5) VALUE 0.
+       01 WS-CTR-YSR32 PIC 9(5) VALUE 0.
+       01 WS-CTR-ENF56 PIC 9(5) VALUE 0.
+       01 WS-TXT-LAZ79 PIC X(12) VALUE "QTY".
+       01 WS-TXT-XLF3 PIC X(20) VALUE "LINE".
+       01 WS-GRP-PWF98.
+               05 WS-ROW-XRH48 OCCURS 4 TIMES.
+                  10 WS-ARR-UUV99-ITEM PIC 9(4).
+                  10 FILLER PIC X(5).
+       01 WS-SUB-KZK88 PIC 9(3) VALUE 0.
+       01 WS-EOF-GMV75 PIC 9 VALUE 0.
        PROCEDURE DIVISION.
-            MOVE 478 TO WS-NUM-PEN40.
-            PERFORM UNTIL WS-CTR-TXS38 > 8
-                SUBTRACT 2564 FROM WS-NUM-FPW64
-                EVALUATE WS-NUM-PEN40
-                    WHEN 3225
-                        DISPLAY "DETAIL"
-                    WHEN 14
-                        SUBTRACT 6477 FROM WS-NUM-WMM97 GIVING
-                                WS-NUM-WRD48
-                    WHEN 1532
-                        SUBTRACT WS-NUM-VNV22 FROM WS-NUM-VNV22
-                    WHEN OTHER
-                        MOVE WS-TXT-QXL25 TO WS-TXT-PKK60
-                END-EVALUATE
-                ADD 1 TO WS-CTR-TXS38
+        MAIN-SECT SECTION.
+            PERFORM VARYING WS-SUB-KZK88 FROM 1 BY 2 UNTIL WS-SUB-KZK88
+                    > 4
+                SET WS-CND-YQU87 TO TRUE
             END-PERFORM
-            UNSTRING WS-TXT-RRV22 DELIMITED BY ALL "R"
-                   INTO WS-TXT-PKK60 WS-TXT-RRV22
-            END-UNSTRING
-            COMPUTE WS-NUM-PEN40 = (WS-NUM-VNV22 / 78).
-            IF WS-NUM-FPW64 < 134
-                INSPECT WS-TXT-PKK60 TALLYING WS-NUM-FPW64 FOR ALL "B"
-                DISPLAY 55
-                STRING WS-TXT-PKK60 DELIMITED BY SIZE
-                       "AMOUNT" DELIMITED BY SIZE
-                       INTO WS-TXT-PKK60
-                END-STRING
+            IF WS-NUM-FPW64 IS GREATER THAN WS-NUM-MAV93
+                MOVE "ACCOUNT" TO WS-TXT-XLF3
+                INSPECT WS-TXT-XLF3 TALLYING WS-NUM-FPW64 FOR ALL "7"
                 ELSE
-                MOVE "TAX" TO WS-TXT-RRV22
+                ADD 5884 TO WS-NUM-ADN46 GIVING WS-NUM-FPW64
+                DISPLAY WS-NUM-CJH45
             END-IF
-            PERFORM VARYING WS-SUB-ZKZ39 FROM 1 BY 1 UNTIL WS-SUB-ZKZ39
-                    > 10
-                IF WS-NUM-WRD48 >= WS-NUM-WRD48 AND WS-TXT-QXL25 =
-                        "LINE"
-                    DISPLAY WS-TXT-CLA98
-                    EVALUATE WS-CTR-TXS38
-                        WHEN 775
-                            DISPLAY 70
-                        WHEN 1
-                            DISPLAY WS-NUM-WRD48
-                        WHEN OTHER
-                            MOVE 60617 TO WS-NUM-FPW64
-                    END-EVALUATE
-                    ELSE
-                    PERFORM P02-LOGIC
-                END-IF
-                OPEN OUTPUT WS-FIL-RHM92
-                MOVE "BATCH" TO WS-REC-ZYE74
-                WRITE WS-REC-ZYE74
-                CLOSE WS-FIL-RHM92
-                OPEN INPUT WS-FIL-RHM92
-                MOVE 0 TO WS-EOF-MDN63
-                READ WS-FIL-RHM92
-                    AT END MOVE 1 TO WS-EOF-MDN63
-                END-READ
-                IF WS-EOF-MDN63 = 0
-                    DISPLAY "REC: " WS-REC-ZYE74
-                END-IF
-                CLOSE WS-FIL-RHM92
-            END-PERFORM
-            MOVE WS-TXT-CLA98 TO WS-TXT-QXL25.
-            IF WS-CTR-TXS38 >= WS-NUM-VNV22
-                COMPUTE WS-NUM-WMM97 = WS-NUM-WRD48 + 274 - 10 / 699
-                OPEN OUTPUT WS-SIN-SGB72
-                MOVE "RECORD" TO WS-SRIN-MYQ78
-                WRITE WS-SRIN-MYQ78
-                MOVE "FLAG" TO WS-SRIN-MYQ78
-                WRITE WS-SRIN-MYQ78
-                MOVE "ORDER" TO WS-SRIN-MYQ78
-                WRITE WS-SRIN-MYQ78
-                CLOSE WS-SIN-SGB72
-                SORT WS-SRT-CPH76 ASCENDING KEY WS-SRCD-FHP85 USING
-                        WS-SIN-SGB72 GIVING WS-SOU-WGP21
-                DISPLAY WS-TXT-CLA98 WS-NUM-WMM97
-            END-IF.
-        P01-LOGIC.
-            MOVE "NAME" TO WS-TXT-PKK60.
-            COMPUTE WS-NUM-FPW64 = 884 + WS-CTR-TXS38 * WS-NUM-WMM97 /
-                    3.
-            IF WS-TXT-PKK60 = "QTY"
-                ADD 572 TO WS-NUM-WRD48 GIVING WS-NUM-WRD48
-                INSPECT WS-TXT-PKK60 TALLYING WS-NUM-VNV22 FOR ALL "8"
-                SUBTRACT 8739 FROM WS-NUM-FPW64
-            END-IF
-            PERFORM UNTIL WS-CTR-ABY53 > 9
-                EVALUATE WS-CTR-ABY53
-                    WHEN 2
-                        DISPLAY "PRICE" WS-TXT-RRV22
-                    WHEN 8
-                        DISPLAY WS-NUM-WRD48 4418
-                    WHEN 810
-                        MOVE "ACCOU" TO WS-TXT-QXL25
-                    WHEN OTHER
-                        DISPLAY WS-NUM-WRD48 WS-TXT-RRV22
-                END-EVALUATE
-                EVALUATE WS-NUM-WMM97
-                    WHEN 940
-                        MOVE WS-TXT-PKK60 TO WS-TXT-CLA98
-                    WHEN 73
-                        DIVIDE 5 BY 4 GIVING WS-NUM-WRD48
-                    WHEN 4895
-                        MOVE 321 TO WS-NUM-WMM97
-                    WHEN OTHER
-                        DISPLAY WS-CTR-ABY53
-                END-EVALUATE
-                OPEN OUTPUT WS-FIL-RHM92
-                MOVE "AMOUNT" TO WS-REC-ZYE74
-                WRITE WS-REC-ZYE74
-                CLOSE WS-FIL-RHM92
-                OPEN INPUT WS-FIL-RHM92
-                MOVE 0 TO WS-EOF-MDN63
-                READ WS-FIL-RHM92
-                    AT END MOVE 1 TO WS-EOF-MDN63
-                END-READ
-                IF WS-EOF-MDN63 = 0
-                    DISPLAY "REC: " WS-REC-ZYE74
-                END-IF
-                CLOSE WS-FIL-RHM92
-                ADD 1 TO WS-CTR-ABY53
-            END-PERFORM.
-        P02-LOGIC.
-            DIVIDE 59 BY 85 GIVING WS-NUM-WRD48.
-            SUBTRACT 302 FROM WS-NUM-WMM97.
-        P03-LOGIC.
-            IF WS-TXT-PKK60 IS NOT EQUAL TO "AMOUN"
-                OPEN OUTPUT WS-FIL-RHM92
-                MOVE "PARTS" TO WS-REC-ZYE74
-                WRITE WS-REC-ZYE74
-                CLOSE WS-FIL-RHM92
-                OPEN INPUT WS-FIL-RHM92
-                MOVE 0 TO WS-EOF-MDN63
-                READ WS-FIL-RHM92
-                    AT END MOVE 1 TO WS-EOF-MDN63
-                END-READ
-                IF WS-EOF-MDN63 = 0
-                    DISPLAY "REC: " WS-REC-ZYE74
-                END-IF
-                CLOSE WS-FIL-RHM92
-                ELSE
-                PERFORM VARYING WS-SUB-ZKZ39 FROM 1 BY 1 UNTIL
-                        WS-SUB-ZKZ39 > 10
-                    OPEN OUTPUT WS-FIL-RHM92
-                    MOVE "FIELD" TO WS-REC-ZYE74
-                    WRITE WS-REC-ZYE74
-                    CLOSE WS-FIL-RHM92
-                    OPEN INPUT WS-FIL-RHM92
-                    MOVE 0 TO WS-EOF-MDN63
-                    READ WS-FIL-RHM92
-                        AT END MOVE 1 TO WS-EOF-MDN63
-                    END-READ
-                    IF WS-EOF-MDN63 = 0
-                        DISPLAY "REC: " WS-REC-ZYE74
-                    END-IF
-                    CLOSE WS-FIL-RHM92
-                    SUBTRACT 4 FROM WS-NUM-WRD48
+            COMPUTE WS-NUM-CJH45 = WS-NUM-FPW64.
+            PERFORM UNTIL WS-CTR-EPB21 > 2
+                PERFORM P01-LOGIC
+                PERFORM UNTIL WS-CTR-YSR32 > 3
+                    COMPUTE WS-NUM-FPW64 = (411 + 1 - WS-NUM-XYY42)
+                    ADD 1 TO WS-CTR-YSR32
                 END-PERFORM
-                UNSTRING WS-TXT-PKK60 DELIMITED BY SPACE
-                       INTO WS-TXT-QXL25 WS-TXT-CLA98 WS-TXT-PKK60
+                STRING WS-TXT-XLF3 DELIMITED BY SIZE
+                       "TAX" DELIMITED BY SIZE
+                       INTO WS-TXT-LAZ79
+                END-STRING
+                ADD 1 TO WS-CTR-EPB21
+            END-PERFORM
+            OPEN OUTPUT WS-FIL-EMT45.
+            MOVE "BATCH" TO WS-REC-CYV5.
+            WRITE WS-REC-CYV5.
+            CLOSE WS-FIL-EMT45.
+            OPEN INPUT WS-FIL-EMT45.
+            MOVE 0 TO WS-EOF-GMV75.
+            READ WS-FIL-EMT45
+                AT END MOVE 1 TO WS-EOF-GMV75
+            END-READ
+            IF WS-EOF-GMV75 = 0
+                DISPLAY "REC: " WS-REC-CYV5
+            END-IF
+            CLOSE WS-FIL-EMT45.
+            PERFORM VARYING WS-SUB-KZK88 FROM 1 BY 1 UNTIL WS-SUB-KZK88
+                    > 4
+                INSPECT WS-TXT-LAZ79 TALLYING WS-NUM-MAV93 FOR ALL "B"
+            END-PERFORM
+            IF WS-TXT-XLF3 IS EQUAL TO "ORDER"
+                SET WS-CND-UFH57 TO TRUE
+                UNSTRING WS-TXT-LAZ79 DELIMITED BY ALL "P"
+                       INTO WS-TXT-LAZ79 WS-TXT-XLF3
                 END-UNSTRING
+                OPEN OUTPUT WS-SIN-XSK58
+                MOVE "AMOUNT" TO WS-SRIN-QBE39
+                WRITE WS-SRIN-QBE39
+                MOVE "FLAG" TO WS-SRIN-QBE39
+                WRITE WS-SRIN-QBE39
+                CLOSE WS-SIN-XSK58
+                SORT WS-SRT-PHM34 ASCENDING KEY WS-SRCD-GKQ72 USING
+                        WS-SIN-XSK58 GIVING WS-SOU-TTZ93
             END-IF.
-        P04-LOGIC.
-            COMPUTE WS-NUM-WRD48 = ((WS-CTR-TXS38 + 323) +
-                    WS-NUM-FPW64).
-            MOVE WS-TXT-QXL25 TO WS-TXT-CLA98.
-            DIVIDE 6 BY 94 GIVING WS-NUM-WMM97.
-            SUBTRACT WS-NUM-WMM97 FROM WS-NUM-FPW64 GIVING WS-NUM-FPW64.
-            OPEN OUTPUT WS-SIN-SGB72.
-            MOVE "PARTS" TO WS-SRIN-MYQ78.
-            WRITE WS-SRIN-MYQ78.
-            MOVE "TAX" TO WS-SRIN-MYQ78.
-            WRITE WS-SRIN-MYQ78.
-            CLOSE WS-SIN-SGB72.
-            SORT WS-SRT-CPH76 ASCENDING KEY WS-SRCD-FHP85 USING
-                    WS-SIN-SGB72 GIVING WS-SOU-WGP21.
+        S01-SECT SECTION.
+        P01-LOGIC.
+            EVALUATE WS-NUM-CJH45
+                WHEN 0
+                    MOVE "RECORD" TO WS-TXT-XLF3
+                WHEN 5
+                    MOVE "LINE" TO WS-TXT-XLF3
+                WHEN OTHER
+                    MOVE WS-TXT-XLF3 TO WS-TXT-XLF3
+            END-EVALUATE
+            DISPLAY 5 7641.
+            COMPUTE WS-NUM-XYY42 = (87 / 11) * WS-CTR-EPB21 + 438.
+        P02-LOGIC.
+            DIVIDE WS-NUM-ADN46 BY 78 GIVING WS-NUM-MAV93.
+            IF WS-NUM-CJH45 < WS-NUM-ADN46
+                MOVE -8841 TO WS-NUM-ADN46
+                PERFORM VARYING WS-SUB-KZK88 FROM 1 BY 2 UNTIL
+                        WS-SUB-KZK88 > 4
+                    PERFORM UNTIL WS-CTR-ENF56 > 3
+                        COMPUTE WS-NUM-CJH45 =
+                                WS-ARR-UUV99-ITEM(WS-SUB-KZK88) +
+                                WS-ARR-UUV99-ITEM(WS-SUB-KZK88) / 2768
+                        ADD 1 TO WS-CTR-ENF56
+                    END-PERFORM
+                    SUBTRACT 8739 FROM WS-NUM-FPW64
+                    IF WS-NUM-FPW64 > 9791
+                        DISPLAY "PRICE" WS-CTR-ENF56
+                        DISPLAY 7 80
+                        MOVE "ACCOUNT" TO WS-TXT-XLF3
+                    END-IF
+                END-PERFORM
+                COMPUTE WS-NUM-FPW64 = 502
+            END-IF.
+        P02-EXIT.
+            EXIT.
+        P03-LOGIC.
+            OPEN OUTPUT WS-FIL-EMT45.
+            MOVE "RATE" TO WS-REC-CYV5.
+            WRITE WS-REC-CYV5.
+            CLOSE WS-FIL-EMT45.
+            OPEN INPUT WS-FIL-EMT45.
+            MOVE 0 TO WS-EOF-GMV75.
+            READ WS-FIL-EMT45
+                AT END MOVE 1 TO WS-EOF-GMV75
+            END-READ
+            IF WS-EOF-GMV75 = 0
+                DISPLAY "REC: " WS-REC-CYV5
+            END-IF
+            CLOSE WS-FIL-EMT45.
+            IF WS-NUM-FPW64 <= WS-NUM-CJH45 AND WS-NUM-ADN46 =
+                    WS-NUM-CJH45
+                OPEN OUTPUT WS-FIL-EMT45
+                MOVE "AMOUNT" TO WS-REC-CYV5
+                WRITE WS-REC-CYV5
+                CLOSE WS-FIL-EMT45
+                OPEN INPUT WS-FIL-EMT45
+                MOVE 0 TO WS-EOF-GMV75
+                READ WS-FIL-EMT45
+                    AT END MOVE 1 TO WS-EOF-GMV75
+                END-READ
+                IF WS-EOF-GMV75 = 0
+                    DISPLAY "REC: " WS-REC-CYV5
+                END-IF
+                CLOSE WS-FIL-EMT45
+                UNSTRING WS-TXT-XLF3 DELIMITED BY ALL "S"
+                       INTO WS-TXT-LAZ79 WS-TXT-XLF3
+                END-UNSTRING
+            END-IF
+            MOVE WS-NUM-MAV93 TO WS-NUM-ADN46.
+            IF WS-NUM-ADN46 > 81
+                EVALUATE WS-NUM-XYY42
+                    WHEN 16
+                        ADD WS-CTR-EPB21 TO WS-NUM-XYY42
+                    WHEN 32
+                        MOVE WS-NUM-FPW64 TO WS-NUM-MAV93
+                    WHEN OTHER
+                        DISPLAY WS-NUM-MAV93 20
+                END-EVALUATE
+            END-IF
+        *> known-bad input
+            IF WS-NUM-MAV93 IS GREATER THAN WS-NUM-CJH45
+                PERFORM VARYING WS-SUB-KZK88 FROM 1 BY 1 UNTIL
+                        WS-SUB-KZK88 > 4
+                    MOVE 6833.428 TO WS-NUM-FPW64
+                END-PERFORM
+            END-IF.
+        PROGRAM-DONE SECTION.
             STOP RUN.
