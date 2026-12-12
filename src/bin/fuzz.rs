@@ -4,7 +4,7 @@
 //! failure persists) and the smallest reproducer is written to <work>/<pid>.min.cbl.
 //!
 //! Usage:
-//!   crustsmith-fuzz [N] [start] [--gnucobol <root>] [--std <dialect>]
+//!   crustsmith-fuzz [N] [start] [--gnucobol <root>] [--std <dialect>] [--known-bugs]
 //!   crustsmith-fuzz --minimize <file.cbl> [--gnucobol <root>] [--std <dialect>]
 //!
 //! N defaults to 100, start to 1. The GnuCOBOL install root (the directory
@@ -12,7 +12,7 @@
 //! neither is set, `cobc` must be on PATH. --std is forwarded to cobc as
 //! -std=<dialect> (e.g. cobol2002, cobol2014, ibm-mfe, default).
 
-use crustsmith::{check_program, Cobsmith};
+use crustsmith::{check_program, Cobsmith, Dialect};
 use rand::{Rng, SeedableRng};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -196,8 +196,16 @@ fn segment_procedure(lines: &[String]) -> Vec<(usize, usize)> {
     let mut start: Option<usize> = None;
     for (i, raw) in lines.iter().enumerate() {
         let s = raw.trim();
-        if s.starts_with("PROCEDURE DIVISION.") {
+        let su = s.to_ascii_uppercase();
+        if su.starts_with("PROCEDURE DIVISION") {
             in_proc = true;
+            depth = 0;
+            start = None;
+            continue;
+        }
+        if su.starts_with("END PROGRAM") {
+            // the next program's divisions are not procedure statements
+            in_proc = false;
             continue;
         }
         if !in_proc {
@@ -215,7 +223,7 @@ fn segment_procedure(lines: &[String]) -> Vec<(usize, usize)> {
         if start.is_none() {
             start = Some(i);
         }
-        let opener = is_opener(&head, s);
+        let opener = is_opener(&head, &su);
         let closer = is_closer(&head);
         if opener {
             depth += 1;
@@ -290,6 +298,7 @@ fn main() {
     let mut start: u64 = 1;
     let mut gnucobol_root: Option<String> = None;
     let mut std_flag: Option<String> = None;
+    let mut known_bugs = false;
     let mut minimize_file: Option<String> = None;
     let mut nums: Vec<usize> = Vec::new();
 
@@ -300,6 +309,7 @@ fn main() {
                 gnucobol_root = Some(args[i + 1].clone());
                 i += 2;
             }
+            "--known-bugs" => known_bugs = true,
             "--std" => {
                 std_flag = Some(args[i + 1].clone());
                 i += 2;
@@ -326,6 +336,7 @@ fn main() {
         gnucobol_root = std::env::var("GNUCOBOL_ROOT").ok();
     }
 
+    let dialect = Dialect::from_std(std_flag.as_deref());
     let h = Harness::new(gnucobol_root, std_flag);
 
     // ---- minimize mode ----
@@ -363,7 +374,7 @@ fn main() {
         let stmts = rng.random_range(20..80) as i32;
         let tables = rng.random_bool(0.8);
         let files = rng.random_bool(0.85);
-        let mut gen = Cobsmith::new(seed, stmts, tables, files, true);
+        let mut gen = Cobsmith::new(seed, stmts, tables, files, true).with_dialect(dialect).with_known_bugs(known_bugs);
         let tail = gen.rand_tail();
         let pid = format!("COBRAND-{:08}-{}", seed, tail);
         let text = gen.generate(&pid, &format!("crustsmith fuzz seed={} stmts={} files={}", seed, stmts, files));

@@ -27,14 +27,52 @@ const NAME_CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 /// Statement kinds and their base sampling weights (mirrors the Python
 /// original's weighted choice lists; new kinds extend the surface).
-pub const KINDS: [&str; 15] = [
+pub const KINDS: [&str; 18] = [
     "move", "arith", "compute", "display", "if", "loop_until", "loop_varying",
     "evaluate", "inspect", "string", "perform_para", "unstring", "set_cond",
-    "file_io", "sort",
+    "file_io", "sort", "group_move", "goto", "call",
 ];
-pub const BASE_WEIGHTS: [i32; 15] = [
-    18, 14, 10, 10, 12, 8, 6, 4, 3, 3, 3, 3, 3, 4, 2,
+pub const BASE_WEIGHTS: [i32; 18] = [
+    18, 14, 10, 10, 12, 8, 6, 4, 3, 3, 3, 3, 3, 4, 2, 3, 2, 4,
 ];
+
+/// Which COBOL standard the output has to satisfy. Mirrors cobc's `-std=`;
+/// anything that is not one of the three ISO dialects is `Extended`
+/// (GnuCOBOL's default, ibm, mf, ...), which also allows vendor USAGEs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dialect {
+    Extended,
+    Cobol85,
+    Cobol2002,
+    Cobol2014,
+}
+
+impl Dialect {
+    pub fn from_std(std: Option<&str>) -> Dialect {
+        match std.map(|s| s.to_ascii_lowercase()) {
+            Some(ref s) if s == "cobol85" => Dialect::Cobol85,
+            Some(ref s) if s == "cobol2002" => Dialect::Cobol2002,
+            Some(ref s) if s == "cobol2014" => Dialect::Cobol2014,
+            _ => Dialect::Extended,
+        }
+    }
+    /// BINARY-CHAR/SHORT/LONG/DOUBLE, RECURSIVE, GOBACK: COBOL 2002 and later.
+    fn has_2002(self) -> bool {
+        self != Dialect::Cobol85
+    }
+    /// COMP-5 is an IBM/MF extension that the ISO dialects reject.
+    fn has_comp5(self) -> bool {
+        self == Dialect::Extended
+    }
+}
+
+/// How the program text is cased (S15: real sources are not all upper case).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Case {
+    Upper,
+    Lower,
+    Mixed,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -64,6 +102,18 @@ pub struct Arr {
     pub item: Var,
     pub sub: Var,
     pub count: i32,
+    /// OCCURS on a group (D10): (row name, FILLER width). The item is then
+    /// a level-10 field inside a level-05 `row OCCURS n TIMES`.
+    pub row: Option<(String, i32)>,
+}
+
+/// A called subprogram (I01/I03/P07): its PROGRAM-ID, the caller-side
+/// arguments (matching the callee's LINKAGE items one for one) and its text.
+#[derive(Clone, Debug)]
+struct SubProg {
+    pid: String,
+    args: Vec<String>,
+    text: String,
 }
 
 pub struct Cobsmith {
@@ -104,7 +154,31 @@ pub struct Cobsmith {
     s_out_rec: String,
     paras: Vec<String>,
     current_para: Option<String>,
+    dialect: Dialect,
+    /// record pairs with identical layout, so `MOVE a TO b` is a safe group move
+    records: Vec<(String, String)>,
+    /// SPECIAL-NAMES class name (P03), usable as `IF x IS <class>`
+    class_name: Option<String>,
+    /// paragraph -> its EXIT paragraph (C14 GO TO target, C07 PERFORM THRU)
+    para_exit: HashMap<String, String>,
+    /// SECTION headers in the procedure division (P05): (name, first paragraph index)
+    sections: Vec<(String, usize)>,
+    /// LINKAGE SECTION items when this generator writes a called subprogram
+    linkage: Vec<Var>,
+    sub: Option<SubProg>,
+    /// whether a nested generator may add a subprogram of its own
+    allow_sub: bool,
+    /// also emit forms that crash a known compiler release (see KNOWN_BUGS)
+    known_bugs: bool,
 }
+
+/// Valid COBOL that a released compiler gets wrong. Off by default so a fuzz
+/// run stays green on stock toolchains; `--known-bugs` turns them back on.
+///
+/// - GnuCOBOL 3.1.2: after a CALL to an `IS INITIAL` program compiled in the
+///   same source file, the caller's next COMPUTE dies with SIGSEGV. Splitting
+///   the programs into two files works. Reproducer: tools/repro/initial-compute.cbl.
+pub const KNOWN_BUGS: &[&str] = &["gnucobol-3.1.2-initial-compute"];
 
 impl Cobsmith {
     pub fn new(seed: u64, statements: i32, tables: bool, files: bool, coverage: bool) -> Self {
@@ -138,7 +212,28 @@ impl Cobsmith {
             s_out_rec: String::new(),
             paras: Vec::new(),
             current_para: None,
+            dialect: Dialect::Extended,
+            records: Vec::new(),
+            class_name: None,
+            para_exit: HashMap::new(),
+            sections: Vec::new(),
+            linkage: Vec::new(),
+            sub: None,
+            allow_sub: true,
+            known_bugs: false,
         }
+    }
+
+    /// Also emit valid forms that crash a known compiler release (KNOWN_BUGS).
+    pub fn with_known_bugs(mut self, on: bool) -> Self {
+        self.known_bugs = on;
+        self
+    }
+
+    /// Restrict the output to what `cobc -std=<dialect>` accepts.
+    pub fn with_dialect(mut self, dialect: Dialect) -> Self {
+        self.dialect = dialect;
+        self
     }
 
     /// PROGRAM-ID tail drawn from the same stream as the program itself.
@@ -311,9 +406,48 @@ impl Cobsmith {
         (pic, d, frac, signed, usage)
     }
 
+    /// Binary USAGEs (N09). BINARY with a PICTURE is COBOL-85; COMP-5 is an
+    /// IBM/MF extension; BINARY-CHAR/SHORT/LONG/DOUBLE (no PICTURE) are
+    /// COBOL 2002. The digit count of a PICTURE-less item is chosen so that
+    /// every literal the generator writes into it is in range.
+    fn rand_binary(&mut self) -> Option<(String, i32, i32, bool, Option<String>)> {
+        let mut opts: Vec<&str> = vec!["BINARY"];
+        if self.dialect.has_comp5() {
+            opts.push("COMP-5");
+        }
+        if self.dialect.has_2002() {
+            opts.extend(["BINARY-CHAR", "BINARY-SHORT", "BINARY-LONG", "BINARY-DOUBLE"]);
+        }
+        let u = opts[self.rng.random_range(0..opts.len())];
+        let d = match u {
+            "BINARY-CHAR" => 2,
+            "BINARY-SHORT" => 4,
+            "BINARY-LONG" => 9,
+            "BINARY-DOUBLE" => 18,
+            _ => {
+                let d = self.rng.random_range(1..10);
+                let frac = if self.rng.random_bool(0.2) { self.rng.random_range(1..3) } else { 0 };
+                let signed = self.rng.random_bool(0.6);
+                let mut pic = format!("9({})", d);
+                if frac > 0 {
+                    pic.push_str(&format!("V9({})", frac));
+                }
+                if signed {
+                    pic = format!("S{}", pic);
+                }
+                return Some((pic, d, frac, signed, Some(u.to_string())));
+            }
+        };
+        Some((String::new(), d, 0, true, Some(u.to_string())))
+    }
+
     fn add_num_var(&mut self) {
         let name = self.new_name("WS-NUM");
-        let (pic, d, frac, signed, usage) = self.rand_pic_num();
+        let (pic, d, frac, signed, usage) = if self.rng.random_bool(0.25) {
+            self.rand_binary().unwrap()
+        } else {
+            self.rand_pic_num()
+        };
         self.num.push(Var {
             name,
             kind: Kind::Num,
@@ -382,7 +516,12 @@ impl Cobsmith {
             ro: true,
         };
         let count = self.rng.random_range(3..11);
-        self.arrays.push(Arr { group, item, sub, count });
+        let row = if self.rng.random_bool(0.5) {
+            Some((self.new_name("WS-ROW"), self.rng.random_range(1..6)))
+        } else {
+            None
+        };
+        self.arrays.push(Arr { group, item, sub, count, row });
     }
 
     fn build_data(&mut self) {
@@ -398,7 +537,11 @@ impl Cobsmith {
             }
         }
         self.add_redefines_group();
+        self.add_record_pair();
         self.add_condition_names();
+        if !self.alpha.is_empty() && self.rng.random_bool(0.4) {
+            self.class_name = Some(self.new_name("WS-CLS"));
+        }
         if self.files {
             self.file_id = self.new_name("WS-FIL");
             self.file_rec = self.new_name("WS-REC");
@@ -475,6 +618,125 @@ impl Cobsmith {
         self.alpha.push(red);
     }
 
+    /// Two records with the same layout (so `MOVE a TO b` is a well-defined
+    /// group move, M03) plus an alphanumeric overlay of the second (a group
+    /// REDEFINES, D08). Covers several FILLERs per group (D14) and VALUE on a
+    /// group and with figurative constants (D19). All fields are DISPLAY, so
+    /// a group VALUE of ZEROS is valid for every one of them.
+    fn add_record_pair(&mut self) {
+        if !self.rng.random_bool(0.6) {
+            return;
+        }
+        // layout: Some((digits)) = numeric 9(d), None + width = X(n); FILLERs are X(k)
+        enum F {
+            Num(i32),
+            Txt(i32),
+            Filler(i32),
+        }
+        let mut layout: Vec<F> = Vec::new();
+        for _ in 0..self.rng.random_range(2..5) {
+            if self.rng.random_bool(0.35) {
+                layout.push(F::Filler(self.rng.random_range(1..4)));
+            }
+            if self.rng.random_bool(0.5) {
+                layout.push(F::Num(self.rng.random_range(2..7)));
+            } else {
+                layout.push(F::Txt([4, 6, 8, 10][self.rng.random_range(0..4)]));
+            }
+        }
+        if self.rng.random_bool(0.6) {
+            layout.push(F::Filler(self.rng.random_range(1..4)));
+        }
+        let total: i32 = layout
+            .iter()
+            .map(|f| match f {
+                F::Num(n) | F::Txt(n) | F::Filler(n) => *n,
+            })
+            .sum();
+        let a = self.new_name("WS-REC");
+        let b = self.new_name("WS-REC");
+        let zero = ["ZERO", "ZEROS", "ZEROES"][self.rng.random_range(0..3)];
+        for (gi, gname) in [a.clone(), b.clone()].into_iter().enumerate() {
+            if gi == 0 {
+                self.extra_decls.push(format!("            01 {}.", gname));
+            } else {
+                self.extra_decls.push(format!("            01 {} VALUE {}.", gname, zero));
+            }
+            for f in &layout {
+                match *f {
+                    F::Num(d) => {
+                        let v = Var {
+                            name: self.new_name("WS-NUM"),
+                            kind: Kind::Num,
+                            pic: format!("9({})", d),
+                            int_digits: d,
+                            frac_digits: 0,
+                            signed: false,
+                            usage: None,
+                            zero: false,
+                            ro: false,
+                        };
+                        let val = if gi == 0 { format!(" VALUE {}", self.num_literal(Some(&v), false)) } else { String::new() };
+                        self.extra_decls.push(format!("               05 {} PIC {}{}.", v.name, v.pic, val));
+                        self.suppress_flat.insert(v.name.clone());
+                        self.num.push(v);
+                    }
+                    F::Txt(n) => {
+                        let v = Var {
+                            name: self.new_name("WS-TXT"),
+                            kind: Kind::Alpha,
+                            pic: format!("X({})", n),
+                            int_digits: n,
+                            frac_digits: 0,
+                            signed: false,
+                            usage: None,
+                            zero: false,
+                            ro: false,
+                        };
+                        let val = if gi == 0 { format!(" VALUE {}", self.initial_value(&v)) } else { String::new() };
+                        self.extra_decls.push(format!("               05 {} PIC {}{}.", v.name, v.pic, val));
+                        self.suppress_flat.insert(v.name.clone());
+                        self.alpha.push(v);
+                    }
+                    F::Filler(k) => {
+                        let val = if gi == 0 {
+                            [" VALUE SPACES", " VALUE ALL \"-\"", " VALUE SPACE"][self.rng.random_range(0..3)]
+                        } else {
+                            ""
+                        };
+                        self.extra_decls.push(format!("               05 FILLER PIC X({}){}.", k, val));
+                    }
+                }
+            }
+        }
+        // the overlay: one alphanumeric view of b, or a head and a tail
+        let c = self.new_name("WS-OVL");
+        self.extra_decls.push(format!("            01 {} REDEFINES {}.", c, b));
+        let cuts: Vec<i32> = if total >= 4 && self.rng.random_bool(0.5) {
+            let h = self.rng.random_range(1..total);
+            vec![h, total - h]
+        } else {
+            vec![total]
+        };
+        for w in cuts {
+            let v = Var {
+                name: self.new_name("WS-OVX"),
+                kind: Kind::Alpha,
+                pic: format!("X({})", w),
+                int_digits: w,
+                frac_digits: 0,
+                signed: false,
+                usage: None,
+                zero: false,
+                ro: false,
+            };
+            self.extra_decls.push(format!("               05 {} PIC {}.", v.name, v.pic));
+            self.suppress_flat.insert(v.name.clone());
+            self.alpha.push(v);
+        }
+        self.records.push((a, b));
+    }
+
     /// Attach 0-2 level-88 condition names to plain numeric variables.
     fn add_condition_names(&mut self) {
         let n = self.num.len();
@@ -510,14 +772,42 @@ impl Cobsmith {
         }
     }
 
+    /// Initial VALUE: mostly a literal, sometimes a figurative constant or
+    /// VALUE ALL (D19, M17).
     fn initial_value(&mut self, v: &Var) -> String {
         if v.zero {
             return "0".to_string();
         }
+        let r = self.rng.random::<f64>();
         if v.kind == Kind::Num {
+            if r < 0.1 {
+                return ["ZERO", "ZEROS", "ZEROES"][self.rng.random_range(0..3)].to_string();
+            }
             return self.num_literal(Some(v), false);
         }
+        if r < 0.15 {
+            return ["SPACE", "SPACES"][self.rng.random_range(0..2)].to_string();
+        }
+        if r < 0.25 {
+            let ch = ["-", "*", "X", "AB"][self.rng.random_range(0..4)];
+            return format!("ALL \"{}\"", ch);
+        }
+        if r < 0.3 {
+            return ["LOW-VALUE", "LOW-VALUES", "QUOTE", "QUOTES", "ZEROS"][self.rng.random_range(0..5)].to_string();
+        }
         format!("\"{}\"", self.alpha_literal(Some(v)))
+    }
+
+    /// ` PIC <pic> [<usage>]`, or just ` <usage>` for BINARY-LONG and friends.
+    fn pic_clause(v: &Var) -> String {
+        let mut s = String::new();
+        if !v.pic.is_empty() {
+            s.push_str(&format!(" PIC {}", v.pic));
+        }
+        if let Some(u) = &v.usage {
+            s.push_str(&format!(" {}", u));
+        }
+        s
     }
 
     fn decl_lines(&mut self) -> Vec<String> {
@@ -532,14 +822,12 @@ impl Cobsmith {
             if self.suppress_flat.contains(&v.name) {
                 continue;
             }
-            let tail = match &v.usage {
-                Some(u) => format!(" {}", u),
-                None => String::new(),
-            };
             let val = self.initial_value(&v);
             out.push(format!(
-                "            01 {} PIC {}{} VALUE {}.",
-                v.name, v.pic, tail, val
+                "            01 {}{} VALUE {}.",
+                v.name,
+                Cobsmith::pic_clause(&v),
+                val
             ));
             if let Some((cname, spec)) = self.cond_of.get(&v.name) {
                 out.push(format!("               88 {} {}.", cname, spec));
@@ -551,10 +839,16 @@ impl Cobsmith {
                 None => String::new(),
             };
             out.push(format!("            01 {}.", a.group.name));
-            out.push(format!(
-                "               05 {} PIC {}{} OCCURS {} TIMES.",
-                a.item.name, a.item.pic, tail, a.count
-            ));
+            if let Some((row, filler)) = &a.row {
+                out.push(format!("               05 {} OCCURS {} TIMES.", row, a.count));
+                out.push(format!("                  10 {} PIC {}{}.", a.item.name, a.item.pic, tail));
+                out.push(format!("                  10 FILLER PIC X({}).", filler));
+            } else {
+                out.push(format!(
+                    "               05 {} PIC {}{} OCCURS {} TIMES.",
+                    a.item.name, a.item.pic, tail, a.count
+                ));
+            }
             out.push(format!("            01 {} PIC 9(3) VALUE 0.", a.sub.name));
         }
         out.extend(self.extra_decls.clone());
@@ -612,6 +906,14 @@ impl Cobsmith {
 
     fn cond(&mut self, depth: usize) -> String {
         let mut s;
+        // class condition against the SPECIAL-NAMES class: IF x IS [NOT] <class>
+        if let Some(cls) = self.class_name.clone() {
+            if !self.alpha.is_empty() && self.rng.random::<f64>() < 0.08 {
+                let i = self.rng.random_range(0..self.alpha.len());
+                let not = if self.rng.random_bool(0.3) { "NOT " } else { "" };
+                return format!("{} IS {}{}", self.alpha[i].name, not, cls);
+            }
+        }
         // level-88 condition names: IF <COND> / IF NOT <COND>
         if !self.conds.is_empty() && self.rng.random::<f64>() < 0.15 {
             let i = self.rng.random_range(0..self.conds.len());
@@ -718,6 +1020,14 @@ impl Cobsmith {
         push("set_cond", BASE_WEIGHTS[12], !self.conds.is_empty(), &mut kinds);
         push("file_io", BASE_WEIGHTS[13], self.files, &mut kinds);
         push("sort", BASE_WEIGHTS[14], self.files, &mut kinds);
+        push("group_move", BASE_WEIGHTS[15], !self.records.is_empty(), &mut kinds);
+        let can_goto = self
+            .current_para
+            .as_ref()
+            .map(|p| self.para_exit.contains_key(p))
+            .unwrap_or(false);
+        push("goto", BASE_WEIGHTS[16], can_goto, &mut kinds);
+        push("call", BASE_WEIGHTS[17], self.sub.is_some(), &mut kinds);
 
         // coverage guidance: boost kinds that have been generated less
         // often than uniform over the available set, damp the common ones.
@@ -763,6 +1073,9 @@ impl Cobsmith {
             "set_cond" => self.s_set_cond(top),
             "file_io" => self.s_file_io(top),
             "sort" => self.s_sort(top),
+            "group_move" => self.s_group_move(top),
+            "goto" => self.s_goto(top),
+            "call" => self.s_call(top),
             _ => self.s_move(top),
         }
     }
@@ -770,17 +1083,28 @@ impl Cobsmith {
     fn s_move(&mut self, top: bool) {
         if self.rng.random::<f64>() < 0.5 {
             let d = self.pick_num();
-            let s = if self.rng.random_bool(0.5) {
+            let r = self.rng.random::<f64>();
+            let s = if r < 0.47 {
                 let i = self.rng.random_range(0..self.num.len());
                 self.num[i].name.clone()
-            } else {
+            } else if r < 0.94 {
                 self.num_literal(Some(&d), false)
+            } else {
+                ["ZERO", "ZEROS", "ZEROES"][self.rng.random_range(0..3)].to_string()
             };
             self.emit(&format!("MOVE {} TO {}", s, d.name), None);
         } else {
             let di = self.rng.random_range(0..self.alpha.len());
             let dv = self.alpha[di].clone();
-            let s = if self.rng.random_bool(0.7) {
+            let r = self.rng.random::<f64>();
+            let s = if r < 0.1 {
+                // figurative constants (M17)
+                let f = [
+                    "SPACE", "SPACES", "ZERO", "ZEROS", "HIGH-VALUE", "HIGH-VALUES",
+                    "LOW-VALUE", "LOW-VALUES", "QUOTE", "QUOTES", "ALL \"*\"", "ALL \"AB\"",
+                ];
+                f[self.rng.random_range(0..f.len())].to_string()
+            } else if r < 0.7 {
                 let lit = self.alpha_literal(Some(&dv));
                 format!("\"{}\"", lit)
             } else {
@@ -847,6 +1171,65 @@ impl Cobsmith {
                 );
             }
         }
+        self.finish(top);
+    }
+
+    /// MOVE between two records of identical layout (M03 group MOVE).
+    fn s_group_move(&mut self, top: bool) {
+        if self.records.is_empty() {
+            return self.s_move(top);
+        }
+        let i = self.rng.random_range(0..self.records.len());
+        let (a, b) = self.records[i].clone();
+        let (src, dst) = if self.rng.random_bool(0.5) { (a, b) } else { (b, a) };
+        self.emit(&format!("MOVE {} TO {}", src, dst), None);
+        self.finish(top);
+    }
+
+    /// Conditional GO TO the current paragraph's EXIT paragraph (C14).
+    /// Forward only, and the paragraph is always PERFORMed THRU its exit,
+    /// so control can never loop or leave a PERFORM range.
+    fn s_goto(&mut self, top: bool) {
+        let exit = match self.current_para.as_ref().and_then(|p| self.para_exit.get(p)) {
+            Some(e) => e.clone(),
+            None => return self.s_move(top),
+        };
+        let c = self.cond(0);
+        self.emit(&format!("IF {}", c), None);
+        self.depth += 1;
+        self.emit(&format!("GO TO {}", exit), None);
+        self.depth -= 1;
+        self.emit("END-IF", None);
+    }
+
+    /// CALL "<literal>" USING ... (I01, I03): arguments BY REFERENCE (the
+    /// default, written or implied) or BY CONTENT.
+    fn s_call(&mut self, top: bool) {
+        let sp = match &self.sub {
+            Some(sp) => sp.clone(),
+            None => return self.s_move(top),
+        };
+        let mut s = format!("CALL \"{}\"", sp.pid);
+        if !sp.args.is_empty() {
+            s.push_str(" USING");
+            let r = self.rng.random::<f64>();
+            if r < 0.4 {
+                for a in &sp.args {
+                    s.push_str(&format!(" {}", a));
+                }
+            } else if r < 0.7 {
+                s.push_str(" BY REFERENCE");
+                for a in &sp.args {
+                    s.push_str(&format!(" {}", a));
+                }
+            } else {
+                for a in &sp.args {
+                    let m = if self.rng.random_bool(0.5) { "BY CONTENT" } else { "BY REFERENCE" };
+                    s.push_str(&format!(" {} {}", m, a));
+                }
+            }
+        }
+        self.emit(&s, None);
         self.finish(top);
     }
 
@@ -1027,25 +1410,44 @@ impl Cobsmith {
         let _ = top;
     }
 
+    /// How to PERFORM paragraph `i`: through its EXIT paragraph when it has one.
+    fn perform_target(&mut self, i: usize) -> String {
+        let p = self.paras[i].clone();
+        match self.para_exit.get(&p).cloned() {
+            Some(e) => {
+                let thru = if self.rng.random_bool(0.8) { "THRU" } else { "THROUGH" };
+                format!("{} {} {}", p, thru, e)
+            }
+            None => p,
+        }
+    }
+
     fn s_perform_para(&mut self, top: bool) {
         // forward references only -> the PERFORM graph stays acyclic,
-        // so paragraph recursion can never blow the runtime stack
-        let idx = match &self.current_para {
-            Some(p) => self.paras.iter().position(|x| x == p).unwrap_or(usize::MAX),
-            None => usize::MAX,
+        // so paragraph recursion can never blow the runtime stack.
+        // Targets are paragraphs after the current one, and SECTIONs whose
+        // first paragraph is after it.
+        let first = match &self.current_para {
+            Some(p) => self.paras.iter().position(|x| x == p).map(|i| i + 1).unwrap_or(0),
+            None => 0,
         };
-        let cands: Vec<String> = if idx == usize::MAX {
-            self.paras.clone()
-        } else if idx + 1 < self.paras.len() {
-            self.paras[idx + 1..].to_vec()
-        } else {
-            Vec::new()
-        };
-        if cands.is_empty() {
+        let secs: Vec<String> = self
+            .sections
+            .iter()
+            .filter(|(_, fp)| *fp >= first)
+            .map(|(n, _)| n.clone())
+            .collect();
+        let n_para = self.paras.len().saturating_sub(first);
+        if n_para == 0 && secs.is_empty() {
             return self.s_move(top);
         }
-        let i = self.rng.random_range(0..cands.len());
-        self.emit(&format!("PERFORM {}", cands[i]), None);
+        let k = self.rng.random_range(0..n_para + secs.len());
+        let target = if k < n_para {
+            self.perform_target(first + k)
+        } else {
+            secs[k - n_para].clone()
+        };
+        self.emit(&format!("PERFORM {}", target), None);
         self.finish(top);
     }
 
@@ -1162,6 +1564,26 @@ impl Cobsmith {
     fn gen_procedure(&mut self) {
         let n_paras = self.rng.random_range(2..5) as usize;
         self.paras = (1..=n_paras).map(|i| format!("P{:02}-LOGIC", i)).collect();
+        // EXIT paragraphs: the target of GO TO (C14) and of PERFORM THRU (C07)
+        for p in self.paras.clone() {
+            if self.rng.random_bool(0.4) {
+                let e = p.replace("-LOGIC", "-EXIT");
+                self.para_exit.insert(p, e);
+            }
+        }
+        // SECTIONs (P05): once one is used, every paragraph has to be in one,
+        // so the main line gets a section of its own
+        let use_sections = self.rng.random_bool(0.4);
+        if use_sections {
+            let mut k = 1;
+            for i in 0..n_paras {
+                if i == 0 || self.rng.random_bool(0.4) {
+                    self.sections.push((format!("S{:02}-SECT", k), i));
+                    k += 1;
+                }
+            }
+            self.emit("MAIN-SECT SECTION.", Some(8));
+        }
         let para_share = (self.budget / 2).max(1);
 
         // main logic
@@ -1172,11 +1594,17 @@ impl Cobsmith {
                 self.comment(COMMENTS[i]);
             }
         }
-        if !self.lines.iter().any(|l| l.trim_start().starts_with("PERFORM P")) {
+        if !self.lines.iter().any(|l| {
+            let t = l.trim_start();
+            t.starts_with("PERFORM P") || t.starts_with("PERFORM S")
+        }) {
             let i = self.rng.random_range(0..self.paras.len());
-            let p = self.paras[i].clone();
+            let p = self.perform_target(i);
             self.emit(&format!("PERFORM {}", p), None);
             self.finish(true);
+        }
+        if self.sub.is_some() && !self.lines.iter().any(|l| l.trim_start().starts_with("CALL ")) {
+            self.s_call(true);
         }
         self.ensure_period();
 
@@ -1194,8 +1622,11 @@ impl Cobsmith {
             };
             shares.push(s);
         }
-        for (name, share) in self.paras.clone().into_iter().zip(shares) {
+        for (pi, (name, share)) in self.paras.clone().into_iter().zip(shares).enumerate() {
             self.current_para = Some(name.clone());
+            if let Some((sec, _)) = self.sections.iter().find(|(_, fp)| *fp == pi).cloned() {
+                self.emit(&format!("{} SECTION.", sec), Some(8));
+            }
             // conventional paragraph header: name followed by a period
             // (required by GnuCOBOL, universally accepted elsewhere)
             self.emit(&format!("{}.", name), Some(8));
@@ -1208,8 +1639,74 @@ impl Cobsmith {
                 }
             }
             self.ensure_period();
+            if let Some(e) = self.para_exit.get(&name).cloned() {
+                self.emit(&format!("{}.", e), Some(8));
+                self.emit("EXIT.", None);
+            }
         }
         self.current_para = None;
+    }
+
+    // ------------------------------------------------------------ subprogram
+
+    /// Pick 1-3 caller variables to pass, and write the called program: its
+    /// LINKAGE SECTION mirrors their declarations (P07, PROCEDURE DIVISION
+    /// USING), and it ends in GOBACK or EXIT PROGRAM (C20).
+    fn plan_subprogram(&mut self) {
+        if !self.allow_sub || !self.rng.random_bool(0.5) {
+            return;
+        }
+        // never pass a loop counter or subscript: the callee writes its params
+        let mut cands: Vec<Var> = self
+            .num
+            .iter()
+            .chain(self.alpha.iter())
+            .filter(|v| !v.ro)
+            .cloned()
+            .collect();
+        if cands.is_empty() {
+            return;
+        }
+        for i in (1..cands.len()).rev() {
+            let j = self.rng.random_range(0..=i);
+            cands.swap(i, j);
+        }
+        cands.truncate(self.rng.random_range(1..=3));
+        let pid = format!("{}-SUB", self.pid);
+        let seed = self.rng.random::<u64>();
+        let budget = self.rng.random_range(6..16);
+        let mut sub = Cobsmith::new(seed, budget, self.tables, false, self.coverage).with_dialect(self.dialect)
+            .with_known_bugs(self.known_bugs);
+        sub.allow_sub = false;
+        let text = sub.generate_called(&pid, &cands);
+        self.sub = Some(SubProg {
+            pid,
+            args: cands.into_iter().map(|v| v.name).collect(),
+            text,
+        });
+    }
+
+    /// Generate this instance as a called program whose LINKAGE items have
+    /// the same declarations as `params`.
+    fn generate_called(&mut self, program_id: &str, params: &[Var]) -> String {
+        self.pid = program_id.to_string();
+        self.build_data();
+        for p in params {
+            let prefix = if p.kind == Kind::Num { "LK-NUM" } else { "LK-TXT" };
+            let mut v = p.clone();
+            v.name = self.new_name(prefix);
+            v.zero = false;
+            v.ro = false;
+            self.suppress_flat.insert(v.name.clone());
+            if v.kind == Kind::Num {
+                self.num.push(v.clone());
+            } else {
+                self.alpha.push(v.clone());
+            }
+            self.linkage.push(v);
+        }
+        self.gen_procedure();
+        self.render(program_id, "")
     }
 
     // ---------------------------------------------------------------- driver
@@ -1217,20 +1714,73 @@ impl Cobsmith {
     pub fn generate(&mut self, program_id: &str, seed_info: &str) -> String {
         self.pid = program_id.to_string();
         self.build_data();
+        self.plan_subprogram();
         self.gen_procedure();
+        let mut text = self.render(program_id, seed_info);
+        if let Some(sp) = self.sub.take() {
+            text.push_str(&sp.text);
+        }
+        text
+    }
+
+    fn render(&mut self, program_id: &str, seed_info: &str) -> String {
+        let called = !self.linkage.is_empty() || !self.allow_sub;
         let mut out: Vec<String> = Vec::new();
         out.push("       IDENTIFICATION DIVISION.".to_string());
-        out.push(format!("       PROGRAM-ID. {}.", program_id));
+        // program attributes on the PROGRAM-ID line (P02); only a called
+        // program gets them (INITIAL on a main program means nothing)
+        let attr = if called {
+            let r = self.rng.random::<f64>();
+            if r < 0.3 && self.known_bugs {
+                " IS INITIAL PROGRAM"
+            } else if r < 0.45 && self.known_bugs {
+                " INITIAL"
+            } else if r < 0.6 && self.dialect.has_2002() {
+                " IS RECURSIVE PROGRAM"
+            } else {
+                ""
+            }
+        } else {
+            ""
+        };
+        out.push(format!("       PROGRAM-ID. {}{}.", program_id, attr));
         // NOTE: no AUTHOR paragraph -- it is a GnuCOBOL extension, not
         // standard COBOL, and strict -std= dialects reject it.
         if !seed_info.is_empty() {
             out.push(format!("{}*> {}", " ".repeat(6), seed_info));
         }
+        // CONFIGURATION SECTION (P03 SPECIAL-NAMES, P04 OBJECT-COMPUTER)
+        let mut config: Vec<String> = Vec::new();
+        let computers = ["X86-64", "IBM-370", "GNU-LINUX", "ZSERIES"];
+        if self.rng.random_bool(0.5) {
+            let c = computers[self.rng.random_range(0..computers.len())];
+            config.push(format!("       SOURCE-COMPUTER. {}.", c));
+        }
+        if self.rng.random_bool(0.6) {
+            let c = computers[self.rng.random_range(0..computers.len())];
+            config.push(format!("       OBJECT-COMPUTER. {}.", c));
+        }
+        if let Some(cls) = &self.class_name {
+            config.push("       SPECIAL-NAMES.".to_string());
+            let spec = [
+                "\"A\" THRU \"Z\"",
+                "\"A\" THRU \"Z\" \" \"",
+                "\"0\" THRU \"9\" \"A\" THRU \"F\"",
+                "\"A\" THRU \"M\" \"0\" THRU \"9\" \"-\"",
+            ][self.rng.random_range(0..4)];
+            config.push(format!("           CLASS {} IS {}.", cls, spec));
+        }
+        if !config.is_empty() || self.files {
+            out.push("       ENVIRONMENT DIVISION.".to_string());
+        }
+        if !config.is_empty() {
+            out.push("       CONFIGURATION SECTION.".to_string());
+            out.extend(config);
+        }
         if self.files {
             // GnuCOBOL requires a SELECT for every FD, and the ASSIGN
             // target must be a literal (SELECT f ASSIGN TO f is a
             // "redefinition" error), so the OS file name is <pid>.DAT.
-            out.push("       ENVIRONMENT DIVISION.".to_string());
             out.push("       INPUT-OUTPUT SECTION.".to_string());
             out.push("       FILE-CONTROL.".to_string());
             out.push(format!(
@@ -1268,11 +1818,78 @@ impl Cobsmith {
         }
         out.push("       WORKING-STORAGE SECTION.".to_string());
         out.extend(self.decl_lines());
-        out.push("       PROCEDURE DIVISION.".to_string());
+        if self.linkage.is_empty() {
+            out.push("       PROCEDURE DIVISION.".to_string());
+        } else {
+            out.push("       LINKAGE SECTION.".to_string());
+            for v in self.linkage.clone() {
+                out.push(format!("            01 {}{}.", v.name, Cobsmith::pic_clause(&v)));
+            }
+            let names: Vec<String> = self.linkage.iter().map(|v| v.name.clone()).collect();
+            out.push(format!("       PROCEDURE DIVISION USING {}.", names.join(" ")));
+        }
         out.extend(self.lines.clone());
-        out.push("            STOP RUN.".to_string());
+        // C20: how the program ends
+        let end = if called {
+            if self.dialect.has_2002() && self.rng.random_bool(0.6) { "GOBACK." } else { "EXIT PROGRAM." }
+        } else if self.dialect.has_2002() && self.rng.random_bool(0.3) {
+            "GOBACK."
+        } else {
+            "STOP RUN."
+        };
+        // The ending gets a paragraph (or SECTION) of its own that nothing
+        // PERFORMs: GOBACK inside a PERFORM range of a called program leaves
+        // libcob's perform stack behind, and the next CALL crashes.
+        if self.sections.is_empty() {
+            out.push("        PROGRAM-DONE.".to_string());
+        } else {
+            out.push("        PROGRAM-DONE SECTION.".to_string());
+        }
+        out.push(format!("            {}", end));
+        if called || self.sub.is_some() {
+            out.push(format!("       END PROGRAM {}.", program_id));
+        }
         let wrapped: Vec<String> = out.iter().flat_map(|l| Cobsmith::fit(l, 72)).collect();
-        format!("{}\n", wrapped.join("\n"))
+        let cased = self.apply_case(wrapped);
+        format!("{}\n", cased.join("\n"))
+    }
+
+    /// Lower- or mixed-case source (S15). String literals keep their case
+    /// (they are data), and so do the PROGRAM-ID / END PROGRAM lines, so a
+    /// CALL literal always names the program exactly.
+    fn apply_case(&mut self, lines: Vec<String>) -> Vec<String> {
+        let r = self.rng.random::<f64>();
+        let mode = if r < 0.7 {
+            Case::Upper
+        } else if r < 0.85 {
+            Case::Lower
+        } else {
+            Case::Mixed
+        };
+        if mode == Case::Upper {
+            return lines;
+        }
+        lines
+            .into_iter()
+            .map(|l| {
+                let t = l.trim_start();
+                if t.starts_with("PROGRAM-ID.") || t.starts_with("END PROGRAM") {
+                    return l;
+                }
+                if mode == Case::Mixed && self.rng.random_bool(0.5) {
+                    return l;
+                }
+                let mut out = String::with_capacity(l.len());
+                let mut in_q = false;
+                for c in l.chars() {
+                    if c == '"' {
+                        in_q = !in_q;
+                    }
+                    out.push(if in_q { c } else { c.to_ascii_lowercase() });
+                }
+                out
+            })
+            .collect()
     }
 }
 
@@ -1294,6 +1911,10 @@ fn reserved(word: &str) -> bool {
         "TO", "TRUE", "UNSTRING", "UNTIL", "UP", "USAGE", "USING", "VALUE",
         "VALUES", "VARYING", "WHEN", "WITH", "WORKING-STORAGE", "WRITE",
         "ZERO", "ZEROES", "ZEROS",
+        // procedure structure, CALL, figurative constants
+        "GO", "GOBACK", "THRU", "THROUGH", "PROGRAM", "REFERENCE", "CONTENT",
+        "SPACES", "QUOTE", "QUOTES", "HIGH-VALUE", "LOW-VALUE", "LINKAGE",
+        "INITIAL", "RECURSIVE",
     ];
     RESERVED.contains(&word)
 }
@@ -1471,7 +2092,34 @@ fn has_div_zero(proc: &str) -> bool {
 ///   1. every IF/PERFORM/EVALUATE/STRING block is closed,
 ///   2. every identifier used in the PROCEDURE DIVISION is declared,
 ///   3. no division-by-zero literal survives.
+///
+/// Source may be lower or mixed case, and may hold several programs (a main
+/// program and the programs it CALLs, each ended by END PROGRAM): each
+/// program is checked against its own declarations.
 pub fn check_program(text: &str) -> Option<String> {
+    let upper = text.to_ascii_uppercase();
+    let mut units: Vec<String> = Vec::new();
+    for line in upper.lines() {
+        let t = line.trim();
+        if t.starts_with("IDENTIFICATION DIVISION") || units.is_empty() {
+            units.push(String::new());
+        }
+        if t.starts_with("END PROGRAM") {
+            continue;
+        }
+        let u = units.last_mut().unwrap();
+        u.push_str(line);
+        u.push('\n');
+    }
+    for u in &units {
+        if let Some(err) = check_unit(u) {
+            return Some(err);
+        }
+    }
+    None
+}
+
+fn check_unit(text: &str) -> Option<String> {
     if let Some(err) = check_balance(text) {
         return Some(err);
     }
@@ -1480,7 +2128,7 @@ pub fn check_program(text: &str) -> Option<String> {
     let mut in_proc = false;
     for raw in text.lines() {
         let s = raw.trim();
-        if s.starts_with("PROCEDURE DIVISION.") {
+        if s.starts_with("PROCEDURE DIVISION") {
             in_proc = true;
             continue;
         }
@@ -1493,7 +2141,7 @@ pub fn check_program(text: &str) -> Option<String> {
             // needs them too.
             let name = if let Some(rest) = s.strip_prefix("FD ").or_else(|| s.strip_prefix("SD ")) {
                 rest.split_whitespace().next().unwrap_or("").trim_end_matches('.')
-            } else if let Some(rest) = s.strip_prefix("88 ") {
+            } else if let Some(rest) = s.strip_prefix("88 ").or_else(|| s.strip_prefix("CLASS ")) {
                 rest.split_whitespace().next().unwrap_or("")
             } else {
                 ""
@@ -1520,7 +2168,7 @@ pub fn check_program(text: &str) -> Option<String> {
         }
     }
 
-    let proc_start = text.find("PROCEDURE DIVISION.")?;
+    let proc_start = text.find("PROCEDURE DIVISION")?;
     let proc = strip_quotes(&text[proc_start..]);
     for (idx, raw) in proc.lines().enumerate() {
         if idx == 0 {
@@ -1602,6 +2250,105 @@ mod tests {
         for s in 1..=50u64 {
             assert!(!gen(s, 40).contains("AUTHOR."), "seed {} emitted AUTHOR", s);
         }
+    }
+
+    fn gen_std(seed: u64, stmts: i32, d: Dialect) -> String {
+        let mut g = Cobsmith::new(seed, stmts, true, true, true).with_dialect(d);
+        let tail = g.rand_tail();
+        let pid = format!("COBRAND-{:08}-{}", seed, tail);
+        g.generate(&pid, "")
+    }
+
+    #[test]
+    fn audit_tier1_forms_are_generated() {
+        // The 100%-share forms from the 2026-12-11 audit (issue #1, action 1)
+        // must all show up somewhere in a modest batch of programs.
+        let all: String = (1..=200u64).map(|s| gen(s, 50).to_uppercase()).collect();
+        for (id, pat) in [
+            ("C20", "GOBACK."),
+            ("C20", "EXIT PROGRAM."),
+            ("D08", " REDEFINES WS-REC-"),
+            ("I01", "CALL \""),
+            ("I03", "BY REFERENCE"),
+            ("P07", "LINKAGE SECTION."),
+            ("P07", "PROCEDURE DIVISION USING"),
+            ("N09", " COMP-5"),
+            ("N09", " BINARY-CHAR"),
+            ("N09", " BINARY-SHORT"),
+            ("N09", " BINARY-LONG"),
+            ("N09", " BINARY-DOUBLE"),
+            ("P02", " IS RECURSIVE PROGRAM."),
+            ("D19", " VALUE ZEROS."),
+            ("D19", " VALUE ALL \""),
+            ("D19", " VALUE SPACE"),
+            ("P03", "SPECIAL-NAMES."),
+            ("P04", "OBJECT-COMPUTER."),
+            ("P05", "S01-SECT SECTION."),
+            ("C14", "GO TO P"),
+            ("C07", " THRU P"),
+            ("D14", "05 FILLER PIC X("),
+            ("M17", "HIGH-VALUE"),
+        ] {
+            assert!(all.contains(pat), "{} form never generated: {}", id, pat);
+        }
+        // D10: OCCURS on a group, then a level-10 item under it
+        assert!(all.lines().any(|l| l.contains("05 WS-ROW-") && l.contains(" OCCURS ")));
+        // M03: a group MOVE between the two records of a pair
+        assert!(all.lines().any(|l| {
+            let t = l.trim();
+            t.starts_with("MOVE WS-REC-") && t.contains(" TO WS-REC-")
+        }));
+        // S15: some programs are lower case
+        let lower = (1..=200u64).filter(|s| gen(*s, 50).contains("procedure division")).count();
+        assert!(lower > 0, "no lower-case program in 200 seeds");
+    }
+
+    #[test]
+    fn cobol85_gets_no_2002_or_vendor_forms() {
+        for s in 1..=120u64 {
+            let t = gen_std(s, 50, Dialect::Cobol85).to_uppercase();
+            for bad in ["BINARY-CHAR", "BINARY-SHORT", "BINARY-LONG", "BINARY-DOUBLE", "COMP-5", "RECURSIVE", "GOBACK"] {
+                assert!(!t.contains(bad), "seed {} emitted {} under cobol85", s, bad);
+            }
+        }
+    }
+
+    #[test]
+    fn iso_dialects_get_no_comp5() {
+        for d in [Dialect::Cobol2002, Dialect::Cobol2014] {
+            for s in 1..=80u64 {
+                assert!(!gen_std(s, 50, d).to_uppercase().contains("COMP-5"), "seed {} {:?}", s, d);
+            }
+        }
+    }
+
+    #[test]
+    fn initial_programs_only_with_known_bugs() {
+        for s in 1..=200u64 {
+            assert!(!gen(s, 50).to_uppercase().contains("INITIAL"), "seed {} emitted INITIAL", s);
+        }
+        let any = (1..=200u64).any(|s| {
+            let mut g = Cobsmith::new(s, 50, true, true, true).with_known_bugs(true);
+            g.generate("COBRAND-X", "").contains(" INITIAL")
+        });
+        assert!(any, "--known-bugs never produced an INITIAL program");
+    }
+
+    #[test]
+    fn dialect_from_std() {
+        assert_eq!(Dialect::from_std(Some("cobol85")), Dialect::Cobol85);
+        assert_eq!(Dialect::from_std(Some("COBOL2014")), Dialect::Cobol2014);
+        assert_eq!(Dialect::from_std(Some("ibm")), Dialect::Extended);
+        assert_eq!(Dialect::from_std(None), Dialect::Extended);
+    }
+
+    #[test]
+    fn checker_handles_lower_case_and_several_programs() {
+        let ok = "       identification division.\n       program-id. A.\n       data division.\n       working-storage section.\n            01 x pic 9 value 0.\n       procedure division.\n            call \"B\" using x.\n            stop run.\n       END PROGRAM A.\n       IDENTIFICATION DIVISION.\n       PROGRAM-ID. B.\n       DATA DIVISION.\n       LINKAGE SECTION.\n            01 LK PIC 9.\n       PROCEDURE DIVISION USING LK.\n            ADD 1 TO LK.\n            GOBACK.\n       END PROGRAM B.\n";
+        assert_eq!(check_program(ok), None);
+        // the callee cannot see the caller's x
+        let bad = ok.replace("ADD 1 TO LK", "ADD 1 TO X");
+        assert!(check_program(&bad).is_some());
     }
 
     #[test]

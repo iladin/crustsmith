@@ -46,3 +46,5 @@ jobs:
         run: ./target/release/crustsmith-fuzz 200 1
       - name: Fuzz (cobol2002 dialect, 50 seeds)
         run: ./target/release/crustsmith-fuzz 50 1000 --std cobol2002
+      - name: Fuzz (cobol85 dialect, 50 seeds)
+        run: ./target/release/crustsmith-fuzz 50 2000 --std cobol85

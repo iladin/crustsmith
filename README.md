@@ -64,44 +64,50 @@ $ crustsmith --seed 42 --statements 40
        PROGRAM-ID. COBRAND-00000042-22.
       *> crustsmith seed=42
        ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       OBJECT-COMPUTER. X86-64.
        INPUT-OUTPUT SECTION.
        FILE-CONTROL.
-           SELECT WS-FIL-RHM92 ASSIGN TO "COBRAND-00000042-22.DAT".
+           SELECT WS-FIL-EMT45 ASSIGN TO "COBRAND-00000042-22.DAT".
+       ...
+       WORKING-STORAGE SECTION.
+            01 WS-NUM-ADN46 PIC S9(4) PACKED-DECIMAL VALUE -4777.
+               88 WS-CND-YQU87 VALUE 0 THRU 4.
+            01 WS-GRP-PWF98.
+               05 WS-ROW-XRH48 OCCURS 4 TIMES.
+                  10 WS-ARR-UUV99-ITEM PIC 9(4).
+                  10 FILLER PIC X(5).
        ...
        PROCEDURE DIVISION.
-            PERFORM UNTIL WS-CTR-TXS38 > 8
-                SUBTRACT 2564 FROM WS-NUM-FPW64
-                EVALUATE WS-NUM-PEN40
-                    WHEN 3225
-                        DISPLAY "DETAIL"
-                    WHEN OTHER
-                        MOVE WS-TXT-QXL25 TO WS-TXT-PKK60
-                END-EVALUATE
-                ADD 1 TO WS-CTR-TXS38
+        MAIN-SECT SECTION.
+            PERFORM VARYING WS-SUB-KZK88 FROM 1 BY 2 UNTIL WS-SUB-KZK88
+                    > 4
+                SET WS-CND-YQU87 TO TRUE
             END-PERFORM
-            UNSTRING WS-TXT-RRV22 DELIMITED BY ALL "R"
-                   INTO WS-TXT-PKK60 WS-TXT-RRV22
-            END-UNSTRING
-            COMPUTE WS-NUM-PEN40 = (WS-NUM-VNV22 / 78).
-            IF WS-NUM-FPW64 < 134
-                INSPECT WS-TXT-PKK60 TALLYING WS-NUM-FPW64 FOR ALL "B"
-                STRING WS-TXT-PKK60 DELIMITED BY SIZE
-                       "AMOUNT" DELIMITED BY SIZE
-                       INTO WS-TXT-PKK60
-                END-STRING
-                ...
-            END-IF
             ...
-            OPEN OUTPUT WS-SIN-SGB72.
-            MOVE "PARTS" TO WS-SRIN-MYQ78.
-            WRITE WS-SRIN-MYQ78.
-            CLOSE WS-SIN-SGB72.
-            SORT WS-SRT-CPH76 ASCENDING KEY WS-SRCD-FHP85
-                 USING WS-SIN-SGB72 GIVING WS-SOU-WGP21.
+            PERFORM UNTIL WS-CTR-EPB21 > 2
+                PERFORM P01-LOGIC
+                ...
+                ADD 1 TO WS-CTR-EPB21
+            END-PERFORM
+            ...
+        S01-SECT SECTION.
+        P01-LOGIC.
+            EVALUATE WS-NUM-CJH45
+                WHEN 0
+                    MOVE "RECORD" TO WS-TXT-XLF3
+                WHEN OTHER
+                    MOVE WS-TXT-XLF3 TO WS-TXT-XLF3
+            END-EVALUATE
+            ...
+        P02-EXIT.
+            EXIT.
+            ...
+        PROGRAM-DONE SECTION.
             STOP RUN.
 ```
 
-The complete 212-line program this excerpt came from:
+The complete 186-line program this excerpt came from:
 [examples/sample.cbl](examples/sample.cbl) — names, data, and logic are all machine-generated
 from the seed (the word bank keeps a payroll/accounts-receivable flavor: `CUSTOMER`, `ORDER`,
 `PAYMENT`, …).
@@ -110,7 +116,7 @@ from the seed (the word bank keeps a payroll/accounts-receivable flavor: `CUSTOM
 
 ```console
 $ crustsmith --seed 42 | sha256sum
-f94b87b326db4a11...    # run twice: byte-identical output, every time
+603a95c018ecbd40...    # run twice: byte-identical output, every time
 ```
 
 ## Guarantees
@@ -156,13 +162,35 @@ under-represented syntax, so a fuzz run exercises corners instead of re-running 
 
 | Division | What crustsmith emits |
 |---|---|
-| **IDENTIFICATION** | `PROGRAM-ID`, seed-stamped comment |
-| **ENVIRONMENT** | `FILE-CONTROL`, `SELECT … ASSIGN` (for the I/O file, sort file, and sort in/out files) |
-| **DATA** | numeric & alphanumeric `PIC` clauses, `VALUE`, `OCCURS` tables with subscripts, `REDEFINES` groups (numeric view + alphanumeric view), level-88 condition names, `USAGE PACKED-DECIMAL` |
-| **PROCEDURE** | `MOVE` · `ADD`/`SUBTRACT`/`MULTIPLY`/`DIVIDE` (`GIVING`/`REMAINDER`) · `COMPUTE` · `IF`/`ELSE` · `PERFORM` (plain, `VARYING … UNTIL`, `times`) · `DISPLAY` · `EVALUATE`/`WHEN`/`WHEN OTHER` · `STRING`/`UNSTRING` (`DELIMITED BY` variants) · `INSPECT … TALLYING` · `SET … TO TRUE` · `OPEN`/`READ … AT END`/`WRITE`/`CLOSE` · `SORT … USING … GIVING` |
+| **IDENTIFICATION** | `PROGRAM-ID` (with `IS RECURSIVE PROGRAM` on called programs), seed-stamped comment; several programs per file, each closed by `END PROGRAM` |
+| **ENVIRONMENT** | `CONFIGURATION SECTION` (`SOURCE-COMPUTER`, `OBJECT-COMPUTER`, `SPECIAL-NAMES` with a `CLASS` name), `FILE-CONTROL`, `SELECT … ASSIGN` (for the I/O file, sort file, and sort in/out files) |
+| **DATA** | numeric & alphanumeric `PIC` clauses, `VALUE` with literals, figurative constants (`ZERO(S)`, `SPACE(S)`, `LOW-VALUE(S)`, `QUOTE(S)`) and `ALL "x"`, `VALUE ZEROS` on a group, `OCCURS` tables (on an item or on a group), `REDEFINES` of an item and of a whole record, record pairs with several `FILLER`s, level-88 condition names, `USAGE PACKED-DECIMAL`, `BINARY`, `COMP-5`, `BINARY-CHAR/SHORT/LONG/DOUBLE`, `LINKAGE SECTION` |
+| **PROCEDURE** | `SECTION`s and paragraphs, `EXIT` paragraphs · `MOVE` (elementary, group, figurative) · `ADD`/`SUBTRACT`/`MULTIPLY`/`DIVIDE` (`GIVING`/`REMAINDER`) · `COMPUTE` · `IF`/`ELSE` (incl. class conditions) · `PERFORM` (paragraph, section, `THRU`, `VARYING … UNTIL`, `UNTIL`) · `GO TO` · `CALL "literal" USING` (`BY REFERENCE`, implied or written, and `BY CONTENT`) · `PROCEDURE DIVISION USING` · `GOBACK` / `EXIT PROGRAM` / `STOP RUN` · `DISPLAY` · `EVALUATE`/`WHEN`/`WHEN OTHER` · `STRING`/`UNSTRING` (`DELIMITED BY` variants) · `INSPECT … TALLYING` · `SET … TO TRUE` · `OPEN`/`READ … AT END`/`WRITE`/`CLOSE` · `SORT … USING … GIVING` |
 
-`--std <dialect>` forwards `-std=<dialect>` to `cobc`, so programs can be verified against
-`cobol85`, `cobol2002`, or `cobol2014` instead of GnuCOBOL's most permissive mode.
+Source is upper case by default, and lower or mixed case in some programs (string literals keep
+their case).
+
+Every `GO TO` jumps forward to its own paragraph's `EXIT` paragraph, and such a paragraph is
+always `PERFORM`ed `THRU` its exit, so control flow stays acyclic. A called program only writes
+the caller's variables it receives, and never a loop counter or subscript.
+
+The 2026-12-11 COBOL feature audit's list of forms that every studied corpus uses
+([issue #1](https://github.com/iladin/crustsmith/issues/1)) is checked by the
+`audit_tier1_forms_are_generated` unit test.
+
+`--std <dialect>` (on both `crustsmith` and `crustsmith-fuzz`) restricts the generator to that
+dialect and forwards `-std=<dialect>` to `cobc`, so programs can be verified against `cobol85`,
+`cobol2002`, or `cobol2014` instead of GnuCOBOL's most permissive mode. `cobol85` gets no
+`BINARY-CHAR`-style usages, `RECURSIVE` or `GOBACK`; no ISO dialect gets `COMP-5`.
+
+### Known compiler bugs
+
+Some valid forms crash a released compiler. crustsmith leaves them out unless you pass
+`--known-bugs`, so a fuzz run on a stock toolchain stays green:
+
+| Bug | Reproducer |
+|---|---|
+| GnuCOBOL 3.1.2: after a `CALL` to an `IS INITIAL` program in the same source file, the caller's next `COMPUTE` dies with SIGSEGV (two source files work) | [`tools/repro/initial-compute.cbl`](tools/repro/initial-compute.cbl) |
 
 ## Quick start
 
@@ -196,11 +224,13 @@ Verified with GnuCOBOL 3.1.2 on Rust `stable-x86_64-pc-windows-gnu`:
 |---|---|---|
 | Structural validation | `crustsmith --check` over 1000 seeds | **1000/1000** |
 | End-to-end (compile **and** run to exit 0) | `crustsmith-fuzz 300` | **300/300** |
-| …under `cobol85` | `crustsmith-fuzz 30 --std cobol85` | **30/30** |
-| …under `cobol2002` | `crustsmith-fuzz 30 --std cobol2002` | **30/30** |
-| …under `cobol2014` | `crustsmith-fuzz 30 --std cobol2014` | **30/30** |
-| Unit tests (determinism, validity, line length, dialect regressions) | `cargo test --lib` | **8/8** |
-| CI on every push | `.github/workflows/ci.yml` | build + tests + 1000-seed check + GnuCOBOL fuzz (default & cobol2002) |
+| …under `cobol85` | `crustsmith-fuzz 150 1000 --std cobol85` | **150/150** |
+| …under `cobol2002` | `crustsmith-fuzz 150 1000 --std cobol2002` | **150/150** |
+| …under `cobol2014` | `crustsmith-fuzz 150 1000 --std cobol2014` | **150/150** |
+| Unit tests (determinism, validity, line length, dialects, audit forms) | `cargo test --lib` | **14/14** |
+| CI on every push | `.github/workflows/ci.yml` | build + tests + 1000-seed check + GnuCOBOL fuzz (default, cobol85, cobol2002) |
+
+The end-to-end rows were rerun on Linux (GnuCOBOL 3.1.2) for the audit forms.
 
 Tagged releases (`.github/workflows/release.yml`) ship linux/windows/macos binaries of
 `crustsmith` and `crustsmith-fuzz`.
@@ -247,7 +277,8 @@ crustsmith/
 │   ├── main.rs         # crustsmith CLI
 │   └── bin/fuzz.rs     # crustsmith-fuzz: GnuCOBOL harness + minimizer
 ├── tools/
-│   └── difftest.py     # differential structural comparison vs cobsmith
+│   ├── difftest.py     # differential structural comparison vs cobsmith
+│   └── repro/          # reproducers for compiler bugs crustsmith found
 ├── examples/
 │   └── sample.cbl      # a real generated program (seed 42)
 ├── assets/             # README artwork
@@ -271,7 +302,13 @@ hand-rolled tokenizers; there is no regex dependency in the library.
 - [x] File I/O (`FD`/`SELECT`, `OPEN`/`READ`/`WRITE`/`CLOSE`), `SORT`, `REDEFINES`, level-88,
       `STRING`/`UNSTRING`, `INSPECT`
 - [x] Coverage-guided weighting, delta-debugging minimizer, multi-dialect verification
-- [ ] `CALL` / `CANCEL` (cross-program invocation — needs multi-program output)
+- [x] `CALL` with `LINKAGE`/`USING` (multi-program output), `GOBACK`/`EXIT PROGRAM`, `SECTION`s,
+      `GO TO`, `PERFORM THRU`, binary usages, group `OCCURS`/`REDEFINES`/`MOVE`, `SPECIAL-NAMES`,
+      lower-case source (the audit's tier 1, issue #1)
+- [ ] The audit's next tier: `INITIALIZE`, numeric-edited PICs, `EVALUATE TRUE`, `EXTERNAL`,
+      `POINTER`, reference modification, `INDEXED BY`/`OCCURS DEPENDING ON`, `BY VALUE`, …
+- [ ] Realism profiles (`--profile`) from the audit's per-corpus distributions
+- [ ] `CANCEL`, nested (contained) programs and `IS COMMON`
 - [ ] `MERGE`, `RENAMES` (level 66), `STRING`/`UNSTRING` `WITH POINTER`
 - [ ] Free-format source (`>>SOURCE FORMAT FREE`)
 

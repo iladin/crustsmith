@@ -5,7 +5,7 @@
 //!   crustsmith --seed 7 --statements 60 --check
 //!   crustsmith --programs 100 --outdir out/
 
-use crustsmith::{check_program, Cobsmith};
+use crustsmith::{check_program, Cobsmith, Dialect};
 use std::fs;
 use std::path::PathBuf;
 
@@ -35,6 +35,10 @@ Options:
       --no-coverage       disable coverage-guided statement weighting
       --check             run structural validation and report it
       --prefix <PREFIX>   PROGRAM-ID prefix (default COBRAND)
+      --std <DIALECT>     only emit what cobc -std=<DIALECT> accepts
+                          (cobol85, cobol2002, cobol2014; default: GnuCOBOL's)
+      --known-bugs        also emit valid forms that crash a known compiler
+                          release (e.g. IS INITIAL on GnuCOBOL 3.1.2)
   -h, --help              print this help
 ";
 
@@ -49,6 +53,8 @@ fn main() {
     let mut no_coverage = false;
     let mut check = false;
     let mut prefix = "COBRAND".to_string();
+    let mut std_flag: Option<String> = None;
+    let mut known_bugs = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -77,6 +83,11 @@ fn main() {
             "--no-files" => no_files = true,
             "--no-coverage" => no_coverage = true,
             "--check" => check = true,
+            "--known-bugs" => known_bugs = true,
+            "--std" => {
+                std_flag = Some(args.get(i + 1).expect("--std needs a value").clone());
+                i += 1;
+            }
             "--prefix" => {
                 prefix = args.get(i + 1).expect("--prefix needs a value").clone();
                 i += 1;
@@ -95,7 +106,9 @@ fn main() {
 
     for idx in 0..programs {
         let s = base_seed + idx;
-        let mut gen = Cobsmith::new(s, statements, !no_tables, !no_files, !no_coverage);
+        let mut gen = Cobsmith::new(s, statements, !no_tables, !no_files, !no_coverage)
+            .with_dialect(Dialect::from_std(std_flag.as_deref()))
+            .with_known_bugs(known_bugs);
         let tail = gen.rand_tail();
         let pid = format!("{}-{:08}-{}", prefix, s, tail);
         let text = gen.generate(&pid, &format!("crustsmith seed={}", s));
