@@ -321,15 +321,10 @@ impl Profile {
                 files: false,
                 sort: false,
                 omit: vec![
-                    Feature::Binary,
                     Feature::Calls,
                     Feature::ClassNames,
-                    Feature::Decimals,
-                    Feature::PackedDecimal,
                     Feature::ConditionRanges,
                     Feature::SizeError,
-                    Feature::StringOps,
-                    Feature::Quotients,
                 ],
                 ..Profile::default()
             }),
@@ -2624,23 +2619,21 @@ mod tests {
         let p = Profile::compat("ourobol").unwrap();
         for s in 1..=150u64 {
             let t = profile_text(&p, s).to_ascii_uppercase();
-            for bad in [
-                "PACKED-DECIMAL", "BINARY", "COMP-5", "SELECT ", " SD ", "CALL ", " CLASS ", "ON SIZE",
-                "STRING ", "INSPECT ", " THRU ", " THROUGH ",
-            ] {
+            for bad in ["SELECT ", " SD ", "CALL ", " CLASS ", "ON SIZE", " THRU ", " THROUGH "] {
                 // PERFORM ... THRU is fine; only a level-88 VALUE range is not
                 let hit = t.lines().any(|l| l.contains(bad) && !(bad.contains("THR") && l.contains("PERFORM")));
                 assert!(!hit, "seed {} emitted {:?}", s, bad);
             }
-            for l in t.lines() {
-                if let Some(pic) = l.split(" PIC ").nth(1).and_then(|r| r.split_whitespace().next()) {
-                    assert!(!pic.contains('V'), "seed {} decimal picture: {}", s, l);
-                }
-            }
-            for l in t.lines().filter(|l| l.contains("COMPUTE") || l.trim_start().starts_with(['(', '+', '-', '*'])) {
-                assert!(!l.contains(" / "), "seed {} quotient: {}", s, l);
-            }
             assert!(check_program(&t).is_none(), "seed {}: {:?}", s, check_program(&t));
+        }
+    }
+
+    #[test]
+    fn ourobol_profile_uses_what_ourobol_now_has() {
+        let p = Profile::compat("ourobol").unwrap();
+        let all: String = (1..=150u64).map(|s| profile_text(&p, s).to_ascii_uppercase()).collect();
+        for want in ["PACKED-DECIMAL", "STRING ", "UNSTRING ", "INSPECT ", "V9"] {
+            assert!(all.contains(want), "150 seeds never emitted {:?}", want);
         }
     }
 

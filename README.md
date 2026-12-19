@@ -300,7 +300,7 @@ green) and the cobol2rust and ferrobol ones against their current `main` for inf
 | gcobol 15.2 (Ubuntu 26.04 `apt install gcobol`) | everything except `CALL`, class names and the gated bugs above | **300/300 same** (before the gates: 66/100, with 25 SIGSEGVs) |
 | cobol2rust v0.3.0 | `--compat cobol2rust` without `ON SIZE ERROR` | **298/300 same**; the two DIFFs are its `f64` `COMPUTE` (seed 172) and `STRING` padding (seed 242) |
 | ferrobol main (03a98c3) | `--compat ferrobol` | every program compiles; **78/300 same**, and the DIFFs are mostly the four divergences in the bug table |
-| ourobol main | `--compat ourobol` | **186/200 same** (2026-12-18); 12 REJECTs are one ourobol bug (`VALUE "VALUE"` reads as a keyword), plus one `DIVIDE x BY n GIVING x REMAINDER r` DIFF and one 64-bit overflow |
+| ourobol (PR 7 + PR 8) | `--compat ourobol` | **1000/1000 same** against GnuCOBOL 3.1.2 (2026-12-19), with packed and decimal items, quotients and `STRING`/`UNSTRING`/`INSPECT` in the mix; earlier, on 2026-12-18 with the narrow profile, 186/200 |
 
 ### Cross-tool CI
 
@@ -372,7 +372,7 @@ fuzzing results are unaffected.
 
 | `--compat ferrobol` | `SECTION`s, `PERFORM VARYING` and tables, `PERFORM THRU` and `GO TO`, files and `SORT`, `CALL`, binary usages, class names, `ON SIZE ERROR`, `REMAINDER`, `END-STRING`/`END-UNSTRING`, `VALUE ALL`/`QUOTE`, negative literals, `SET ... TO TRUE`; writes `S9(n)` rather than `S999` and `USAGE PACKED-DECIMAL` rather than a bare `PACKED-DECIMAL` | what ferrobol's parser accepts at 03a98c3 (2026-12-15): 100/100 programs compile |
 
-| `--compat ourobol` | files and `SORT`, `CALL`, binary and packed usages, decimal places, level-88 `VALUE ... THRU`, class names, `ON SIZE ERROR`, `STRING`/`UNSTRING`/`INSPECT`, `/` in `COMPUTE` (it becomes `*`) | ourobol (2026-12-18) has `LINE SEQUENTIAL` files only, exact 64-bit integer arithmetic with no decimals, and stops on a quotient that feeds more arithmetic |
+| `--compat ourobol` | files and `SORT`, `CALL`, level-88 `VALUE ... THRU`, class names, `ON SIZE ERROR` | ourobol (2026-12-19, with its PR 7) has `LINE SEQUENTIAL` files only and no `CALL`; it has packed and binary usages, decimals to 38 digits, quotients and the string statements |
 
 The individual switches (`--no-redefines`, `--no-conditions`, `--no-sort`,
 `--no-binary`, `--no-group-occurs`, `--no-calls`, `--no-class-names`)
