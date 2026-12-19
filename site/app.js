@@ -3,18 +3,18 @@
 // or check(len) fill an output buffer; out_ptr()/out_len() locate it.
 
 const FLAG = { NO_TABLES: 0, NO_FILES: 1, NO_REDEFINES: 2, NO_CONDITIONS: 3, NO_SORT: 4, NO_COVERAGE: 5,
-  NO_BINARY: 6, NO_GROUP_OCCURS: 7, NO_CALLS: 8, NO_CLASS_NAMES: 9, KNOWN_BUGS: 10 };
+  NO_BINARY: 6, NO_GROUP_OCCURS: 7, NO_CALLS: 8, NO_CLASS_NAMES: 9, KNOWN_BUGS: 10, NO_TIER2: 11 };
 // The CLI switch for each "off" bit, in the order the CLI's --help lists them.
 const SWITCH = [
   [FLAG.NO_TABLES, "--no-tables"], [FLAG.NO_FILES, "--no-files"], [FLAG.NO_REDEFINES, "--no-redefines"],
   [FLAG.NO_CONDITIONS, "--no-conditions"], [FLAG.NO_SORT, "--no-sort"], [FLAG.NO_BINARY, "--no-binary"],
   [FLAG.NO_GROUP_OCCURS, "--no-group-occurs"], [FLAG.NO_CALLS, "--no-calls"],
-  [FLAG.NO_CLASS_NAMES, "--no-class-names"], [FLAG.NO_COVERAGE, "--no-coverage"],
+  [FLAG.NO_CLASS_NAMES, "--no-class-names"], [FLAG.NO_TIER2, "--no-tier2"], [FLAG.NO_COVERAGE, "--no-coverage"],
 ];
 // --compat profiles, as src/main.rs defines them.
 const COMPAT = {
   cobol2rust: [FLAG.NO_REDEFINES, FLAG.NO_CONDITIONS, FLAG.NO_SORT, FLAG.NO_BINARY, FLAG.NO_GROUP_OCCURS,
-    FLAG.NO_CALLS, FLAG.NO_CLASS_NAMES],
+    FLAG.NO_CALLS, FLAG.NO_CLASS_NAMES, FLAG.NO_TIER2],
 };
 const DIALECTS = ["", "cobol85", "cobol2002", "cobol2014"];
 

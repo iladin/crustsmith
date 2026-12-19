@@ -57,6 +57,7 @@ pub const KNOWN_BUGS: &[(&str, &str, &str)] = &[
     ("gcobol 15.2", "SIGSEGV in a COMPUTE ... ON SIZE ERROR that runs before the first one in the source has", "gcobol-size-error-order.cbl"),
     ("gcobol 15.2", "subtracting a product with a compound factor (B - X * Y * Z) gives 0 or 1", "gcobol-product-subtraction.cbl"),
     ("gcobol 15.2", "DIVIDE ... REMAINDER with a negative dividend: SIZE ERROR and remainder 0", "gcobol-remainder-negative.cbl"),
+    ("gcobol 15.2, 16", "MOVE A(off:) TO B, B as long as A, reads past the end of A", "gcobol-refmod-tail.cbl"),
     ("ferrobol main", "packed VALUE digits, MOVE truncation, + sign and trailing spaces on DISPLAY (not gated)", "ferrobol-display-and-move.cbl"),
 ];
 const RUN_SECS: u64 = 15;
@@ -109,6 +110,7 @@ impl Compiler {
                     Feature::SizeErrorOrder,
                     Feature::ProductSubtraction,
                     Feature::Remainder,
+                    Feature::RefModTail,
                 ],
                 ..Profile::default()
             },

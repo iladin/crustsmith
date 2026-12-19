@@ -7,7 +7,7 @@
 //! (src/main.rs), so a seed in the browser gives the same program as
 //! `crustsmith --seed N` with the same switches.
 
-use crustsmith::{check_program, Cobsmith, Dialect, Feature};
+use crustsmith::{check_program, Cobsmith, Dialect, Feature, TIER2};
 use std::cell::RefCell;
 
 thread_local! {
@@ -28,6 +28,7 @@ pub const NO_GROUP_OCCURS: u32 = 1 << 7;
 pub const NO_CALLS: u32 = 1 << 8;
 pub const NO_CLASS_NAMES: u32 = 1 << 9;
 pub const KNOWN_BUGS: u32 = 1 << 10;
+pub const NO_TIER2: u32 = 1 << 11;
 
 fn set_out(s: String) {
     OUT.with(|o| *o.borrow_mut() = s.into_bytes());
@@ -85,6 +86,11 @@ pub extern "C" fn generate(seed: f64, statements: i32, flags: u32, dialect: u32)
         (NO_CLASS_NAMES, Feature::ClassNames),
     ] {
         if has(bit) {
+            gen = gen.without(f);
+        }
+    }
+    if has(NO_TIER2) {
+        for f in TIER2 {
             gen = gen.without(f);
         }
     }

@@ -108,6 +108,7 @@
         <label><input type="checkbox" data-flag="7" checked> group OCCURS</label>
         <label><input type="checkbox" data-flag="8" checked> CALL</label>
         <label><input type="checkbox" data-flag="9" checked> CLASS names</label>
+        <label><input type="checkbox" data-flag="11" checked> INITIALIZE, ref-mod &amp; co.</label>
         <label><input type="checkbox" data-flag="5" checked> coverage guidance</label>
         <label class="warn"><input type="checkbox" id="knownbugs"> known compiler bugs</label>
       </fieldset>
@@ -214,12 +215,12 @@
         <thead><tr><th>Profile</th><th>Leaves out</th><th>Verified</th></tr></thead>
         <tbody>
           <tr><td><a href="https://github.com/iladin/cobol2rust"><code>cobol2rust</code></a></td>
-            <td><code>REDEFINES</code>, level-88, <code>SORT</code>, binary usages, group <code>OCCURS</code>, <code>CALL</code>, class names</td>
+            <td><code>REDEFINES</code>, level-88, <code>SORT</code>, binary usages, group <code>OCCURS</code>, <code>CALL</code>, class names, <code>INITIALIZE</code>/ref-mod &amp; co.</td>
             <td>400/400 transpile under v0.3.0, 25/25 run</td></tr>
         </tbody>
       </table>
       <p class="small">Switches: <code>--no-tables</code> <code>--no-files</code> <code>--no-redefines</code> <code>--no-conditions</code> <code>--no-sort</code>
-        <code>--no-binary</code> <code>--no-group-occurs</code> <code>--no-calls</code> <code>--no-class-names</code> <code>--no-coverage</code></p>
+        <code>--no-binary</code> <code>--no-group-occurs</code> <code>--no-calls</code> <code>--no-class-names</code> <code>--no-tier2</code> <code>--no-coverage</code></p>
     </div>
   </div>
 </section>

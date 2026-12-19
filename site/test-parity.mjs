@@ -13,7 +13,8 @@ const bit = (...b) => b.reduce((f, x) => f | (1 << x), 0);
 const cases = [
   [42, 40, 0, 0, []],
   [7, 60, 0, 1, ["--std", "cobol85"]],
-  [123456, 80, bit(2, 3, 4, 6, 7, 8, 9), 2, ["--compat", "cobol2rust", "--std", "cobol2002"]],
+  [123456, 80, bit(2, 3, 4, 6, 7, 8, 9, 11), 2, ["--compat", "cobol2rust", "--std", "cobol2002"]],
+  [314, 60, bit(11), 0, ["--no-tier2"]],
   [99, 30, bit(0, 1, 5), 3, ["--no-tables", "--no-files", "--no-coverage", "--std", "cobol2014"]],
   [1073741823, 200, bit(10), 0, ["--known-bugs"]],
 ];

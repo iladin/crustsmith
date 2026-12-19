@@ -5,7 +5,7 @@
 //!   crustsmith --seed 7 --statements 60 --check
 //!   crustsmith --programs 100 --outdir out/
 
-use crustsmith::{check_program, Cobsmith, Dialect, Feature, Profile};
+use crustsmith::{check_program, Cobsmith, Dialect, Feature, Profile, TIER2};
 use std::fs;
 use std::path::PathBuf;
 
@@ -39,10 +39,14 @@ Options:
       --no-group-occurs   do not put OCCURS on group items
       --no-calls          do not generate CALL or a called program
       --no-class-names    do not generate SPECIAL-NAMES CLASS conditions
+      --no-tier2          do not generate EVALUATE TRUE/FALSE, INSPECT
+                          REPLACING, INITIALIZE, reference modification or
+                          hex literals (the audit's next tier so far)
       --compat <NAME>     compatibility profile for a downstream consumer;
                           'cobol2rust' = --no-redefines --no-conditions
                           --no-sort --no-binary --no-group-occurs --no-calls
-                          --no-class-names; 'ferrobol' = ferrobol's subset
+                          --no-class-names --no-tier2; 'ferrobol' =
+                          ferrobol's subset
                           (see README: Target compatibility)
       --no-coverage       disable coverage-guided statement weighting
       --check             run structural validation and report it
@@ -105,6 +109,7 @@ fn main() {
             "--no-group-occurs" => omit.push(Feature::GroupOccurs),
             "--no-calls" => omit.push(Feature::Calls),
             "--no-class-names" => omit.push(Feature::ClassNames),
+            "--no-tier2" => omit.extend(TIER2),
             "--compat" => {
                 compat = Some(args.get(i + 1).expect("--compat needs a value").clone());
                 i += 1;

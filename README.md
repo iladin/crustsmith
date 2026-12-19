@@ -186,7 +186,11 @@ the caller's variables it receives, and never a loop counter or subscript.
 
 The 2026-12-11 COBOL feature audit's list of forms that every studied corpus uses
 ([issue #1](https://github.com/iladin/crustsmith/issues/1)) is checked by the
-`audit_tier1_forms_are_generated` unit test.
+`audit_tier1_forms_are_generated` unit test. The next tier's forms that crustsmith writes so
+far (`EVALUATE TRUE`/`FALSE`, `INSPECT ... REPLACING`, `INITIALIZE`, reference modification,
+hexadecimal literals) are checked by `audit_tier2_forms_are_generated`. `--no-tier2` turns
+them off, and both compat profiles leave them out: cobol2rust v0.3.0 rejects reference
+modification, and the rest are not checked against either tool yet.
 
 `--std <dialect>` (on both `crustsmith` and `crustsmith-fuzz`) restricts the generator to that
 dialect and forwards `-std=<dialect>` to `cobc`, so programs can be verified against `cobol85`,
@@ -211,6 +215,7 @@ leaves those forms out of each compiler's profile unless it gets `--known-bugs`:
 | gcobol 15.2 | SIGSEGV in the caller's `COMPUTE ... ON SIZE ERROR` after the called program took `ON SIZE ERROR` | [`gcobol-size-error-after-call.cbl`](tools/repro/gcobol-size-error-after-call.cbl) |
 | gcobol 15.2 | wrong result: subtracting a product with a compound factor (`B - X * Y * Z`, `(A + B) * C - D`) gives 0 or 1 and misses the size error | [`gcobol-product-subtraction.cbl`](tools/repro/gcobol-product-subtraction.cbl) |
 | gcobol 15.2 | `DIVIDE ... REMAINDER` with a negative dividend takes `ON SIZE ERROR` and stores remainder 0 | [`gcobol-remainder-negative.cbl`](tools/repro/gcobol-remainder-negative.cbl) |
+| gcobol 15.2 and 16 | wrong result: `MOVE A(off:) TO B`, with `B` as long as `A`, moves `LENGTH OF A` characters from the offset, so `B` ends with bytes from past the end of `A` | [`gcobol-refmod-tail.cbl`](tools/repro/gcobol-refmod-tail.cbl) |
 | gcobol 15.2 | SIGSEGV in `DIVIDE ... REMAINDER` into a `LINKAGE SECTION` item | [`gcobol-remainder-linkage.cbl`](tools/repro/gcobol-remainder-linkage.cbl) |
 | gcobol 15.2 | rejects the class condition `x IS NOT class-name` (`x NOT class-name` compiles) | [`gcobol-is-not-class.cbl`](tools/repro/gcobol-is-not-class.cbl) |
 | cobol2rust v0.3.0 | `STRING` space-fills the rest of the receiver (it must leave it alone). Not gated | [`cobol2rust-string-pads.cbl`](tools/repro/cobol2rust-string-pads.cbl) |
@@ -252,7 +257,7 @@ Verified with GnuCOBOL 3.1.2 on Rust `stable-x86_64-pc-windows-gnu`:
 | …under `cobol85` | `crustsmith-fuzz 150 1000 --std cobol85` | **150/150** |
 | …under `cobol2002` | `crustsmith-fuzz 150 1000 --std cobol2002` | **150/150** |
 | …under `cobol2014` | `crustsmith-fuzz 150 1000 --std cobol2014` | **150/150** |
-| Unit tests (determinism, validity, line length, dialects, audit forms, profiles, checker, reducer) | `cargo test --lib` | **22/22** |
+| Unit tests (determinism, validity, line length, dialects, audit forms, profiles, checker, reducer) | `cargo test --lib` | **26/26** |
 | CI on every push | `.github/workflows/ci.yml` | build + tests + 1000-seed check + GnuCOBOL fuzz (default, cobol85, cobol2002) |
 
 The end-to-end rows were rerun on Linux (GnuCOBOL 3.1.2) for the audit forms.
@@ -360,7 +365,7 @@ generated programs -- generate a compat profile instead:
 
 | Profile | Suppresses | Why |
 |---|---|---|
-| `--compat cobol2rust` | `REDEFINES` overlays, level-88 condition names, `SD` records / `SORT ... USING/GIVING`, binary usages (`BINARY`, `COMP-5`, `BINARY-LONG`, ...), `OCCURS` on a group, `CALL` and called programs, `SPECIAL-NAMES` class conditions | cobol2rust v1 does not model redefines storage or sort files (documented v1 limitations in its ROADMAP), and its v0.2.1 release predates level-88 support. Its v0.3.0 stores numbers as DISPLAY or COMP-3 only and rejects the other four forms |
+| `--compat cobol2rust` | `REDEFINES` overlays, level-88 condition names, `SD` records / `SORT ... USING/GIVING`, binary usages (`BINARY`, `COMP-5`, `BINARY-LONG`, ...), `OCCURS` on a group, `CALL` and called programs, `SPECIAL-NAMES` class conditions, the next-tier forms (`--no-tier2`) | cobol2rust v1 does not model redefines storage or sort files (documented v1 limitations in its ROADMAP), and its v0.2.1 release predates level-88 support. Its v0.3.0 stores numbers as DISPLAY or COMP-3 only and rejects the other four forms |
 
 Verified 2026-12-12: 100 compat programs (seeds 2200-2299, 40 statements)
 transpile clean under cobol2rust v0.2.1 and its current main; 25 of them also
@@ -370,12 +375,12 @@ v0.3.0 after the audit forms landed: seeds 2200-2299 and 1-300 transpile clean
 the default grammar, so every guarantee above still holds -- the GnuCOBOL
 fuzzing results are unaffected.
 
-| `--compat ferrobol` | `SECTION`s, `PERFORM VARYING` and tables, `PERFORM THRU` and `GO TO`, files and `SORT`, `CALL`, binary usages, class names, `ON SIZE ERROR`, `REMAINDER`, `END-STRING`/`END-UNSTRING`, `VALUE ALL`/`QUOTE`, negative literals, `SET ... TO TRUE`; writes `S9(n)` rather than `S999` and `USAGE PACKED-DECIMAL` rather than a bare `PACKED-DECIMAL` | what ferrobol's parser accepts at 03a98c3 (2026-12-15): 100/100 programs compile |
+| `--compat ferrobol` | `SECTION`s, `PERFORM VARYING` and tables, `PERFORM THRU` and `GO TO`, files and `SORT`, `CALL`, binary usages, class names, `ON SIZE ERROR`, `REMAINDER`, `END-STRING`/`END-UNSTRING`, `VALUE ALL`/`QUOTE`, negative literals, `SET ... TO TRUE`, the next-tier forms (`--no-tier2`); writes `S9(n)` rather than `S999` and `USAGE PACKED-DECIMAL` rather than a bare `PACKED-DECIMAL` | what ferrobol's parser accepts at 03a98c3 (2026-12-15): 100/100 programs compile |
 
-| `--compat ourobol` | files and `SORT`, `CALL`, binary and packed usages, decimal places, level-88 `VALUE ... THRU`, class names, `ON SIZE ERROR`, `STRING`/`UNSTRING`/`INSPECT`, `/` in `COMPUTE` (it becomes `*`) | ourobol (2026-12-18) has `LINE SEQUENTIAL` files only, exact 64-bit integer arithmetic with no decimals, and stops on a quotient that feeds more arithmetic |
+| `--compat ourobol` | files and `SORT`, `CALL`, binary and packed usages, decimal places, level-88 `VALUE ... THRU`, class names, `ON SIZE ERROR`, `STRING`/`UNSTRING`/`INSPECT`, `/` in `COMPUTE` (it becomes `*`), the next-tier forms (`--no-tier2`) | ourobol (2026-12-18) has `LINE SEQUENTIAL` files only, exact 64-bit integer arithmetic with no decimals, and stops on a quotient that feeds more arithmetic |
 
 The individual switches (`--no-redefines`, `--no-conditions`, `--no-sort`,
-`--no-binary`, `--no-group-occurs`, `--no-calls`, `--no-class-names`)
+`--no-binary`, `--no-group-occurs`, `--no-calls`, `--no-class-names`, `--no-tier2`)
 exist for other targets with their own subsets.
 
 ## Development
@@ -420,8 +425,10 @@ hand-rolled tokenizers; there is no regex dependency in the library.
 - [x] `CALL` with `LINKAGE`/`USING` (multi-program output), `GOBACK`/`EXIT PROGRAM`, `SECTION`s,
       `GO TO`, `PERFORM THRU`, binary usages, group `OCCURS`/`REDEFINES`/`MOVE`, `SPECIAL-NAMES`,
       lower-case source (the audit's tier 1, issue #1)
-- [ ] The audit's next tier: `INITIALIZE`, numeric-edited PICs, `EVALUATE TRUE`, `EXTERNAL`,
-      `POINTER`, reference modification, `INDEXED BY`/`OCCURS DEPENDING ON`, `BY VALUE`, …
+- [ ] The audit's next tier. Done: `EVALUATE TRUE`/`FALSE`, `INSPECT ... REPLACING`, `INITIALIZE`,
+      reference modification, hexadecimal literals. To do: numeric-edited PICs, `EXTERNAL`,
+      `POINTER`, `INDEXED BY`/`OCCURS DEPENDING ON`, `BY VALUE`, `EXIT PARAGRAPH`/`PERFORM`,
+      `NEXT SENTENCE`, …
 - [ ] Realism profiles (`--profile`) from the audit's per-corpus distributions
 - [ ] `CANCEL`, nested (contained) programs and `IS COMMON`
 - [ ] `MERGE`, `RENAMES` (level 66), `STRING`/`UNSTRING` `WITH POINTER`
